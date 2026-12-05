@@ -1,0 +1,17 @@
+secteur,code_plan,alias_plan,statut
+ASP2,K01,,a_valider
+ASP2,K02,,a_valider
+ASP2,L01,,a_valider
+ASP2,L02,,a_valider
+ASP2,L03,,a_valider
+ASP2,M01,,a_valider
+ASP2,M02,,a_valider
+ASP2,M03,,a_valider
+ASP1,L4,BIOC 8,a_valider
+ASP1,M4,BIOC 7,a_valider
+ASP1,N4,BIOC 6,a_valider
+ASP1,O4,BIOC 5,a_valider
+ASP1,P4,BIOC 4,a_valider
+ASP1,Q4,BIOC 3,a_valider
+ASP1,R4,BIOC 2,a_valider
+ASP1,S4,BIOC 1,a_valider
