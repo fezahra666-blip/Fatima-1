@@ -11,6 +11,15 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./db/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
       - ./db/02_seed_config.sql:/docker-entrypoint-initdb.d/02_seed_config.sql:ro
+  api:
+    build: .
+    depends_on: [db]
+    environment:
+      DATABASE_URL: postgresql://asperges:${POSTGRES_PASSWORD}@db/asperges360
+      JWT_SECRET: ${JWT_SECRET:?générer une valeur aléatoire de 32+ caractères}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    ports: ["8000:8000"]
   minio:
     image: minio/minio
     command: server /data --console-address ":9001"

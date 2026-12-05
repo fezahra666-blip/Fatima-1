@@ -117,7 +117,9 @@ CREATE TABLE parcelle (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   exploitation_id uuid NOT NULL REFERENCES exploitation(id),
   code text NOT NULL UNIQUE,
-  nom text,
+  nom text,                              -- alias d'usage (ex. 'BIOC 1' pour la parcelle S4)
+  secteur text,                          -- ex. ASP1 / ASP2
+  surface_note text,                     -- ex. origine de la surface déclarée, à confirmer
   geom geometry(MultiPolygon,4326),
   centroide geometry(Point,4326),
   surface_calculee_ha numeric(10,4),     -- calculée par trigger (ST_Area sur geography)
