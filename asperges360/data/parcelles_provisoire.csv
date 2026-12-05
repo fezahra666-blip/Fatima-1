@@ -1,17 +1,17 @@
-secteur,code_plan,alias_plan,statut
-ASP2,K01,,a_valider
-ASP2,K02,,a_valider
-ASP2,L01,,a_valider
-ASP2,L02,,a_valider
-ASP2,L03,,a_valider
-ASP2,M01,,a_valider
-ASP2,M02,,a_valider
-ASP2,M03,,a_valider
-ASP1,L4,BIOC 8,a_valider
-ASP1,M4,BIOC 7,a_valider
-ASP1,N4,BIOC 6,a_valider
-ASP1,O4,BIOC 5,a_valider
-ASP1,P4,BIOC 4,a_valider
-ASP1,Q4,BIOC 3,a_valider
-ASP1,R4,BIOC 2,a_valider
-ASP1,S4,BIOC 1,a_valider
+secteur,code_plan,alias_plan,surface_declaree_ha,statut_surface
+ASP2,K01,,6.28,lu_sur_feuille
+ASP2,K02,,3.67,lu_sur_feuille
+ASP2,L01,,5.07,lu_sur_feuille
+ASP2,L02,,4.40,lu_sur_feuille
+ASP2,L03,,4.40,lu_sur_feuille
+ASP2,M01,,8.16,lu_sur_feuille
+ASP2,M02,,5.84,lu_sur_feuille
+ASP2,M03,,5.84,lu_sur_feuille
+ASP1,L4,BIOC 8,6.6,a_confirmer_ecriture_peu_lisible
+ASP1,M4,BIOC 7,6.5,a_confirmer_ecriture_peu_lisible
+ASP1,N4,BIOC 6,6.5,a_confirmer_ecriture_peu_lisible
+ASP1,O4,BIOC 5,6.5,a_confirmer_ecriture_peu_lisible
+ASP1,P4,BIOC 4,6.5,a_confirmer_ecriture_peu_lisible
+ASP1,Q4,BIOC 3,6.5,a_confirmer_ecriture_peu_lisible
+ASP1,R4,BIOC 2,6.5,a_confirmer_ecriture_peu_lisible
+ASP1,S4,BIOC 1,6.5,a_confirmer_ecriture_peu_lisible
