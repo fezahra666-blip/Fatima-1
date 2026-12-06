@@ -76,10 +76,13 @@ def inline(js):
 
 
 css = re.sub(r"url\([^)]*\)", "none", (vend / "leaflet.css").read_text(encoding="utf-8"))
+appjs = "\n".join(f.read_text(encoding="utf-8") for f in sorted((ROOT / "tools/app").glob("*.js")))
+page = page.replace("/*APP_CSS*/", (ROOT / "tools/app/style.css").read_text(encoding="utf-8"))
 page = page.replace("/*LEAFLET_CSS*/", css)
 page = page.replace("/*LEAFLET_JS*/", inline((vend / "leaflet.js").read_text(encoding="utf-8")))
 page = page.replace("/*XLSX_JS*/", inline((ROOT / "tools/vendor/xlsx.mini.min.js").read_text(encoding="utf-8")))
 page = page.replace("/*PARCELLES*/null", json.dumps(parcelles, ensure_ascii=False))
+page = page.replace("/*APP_JS*/", inline(appjs))
 page = page.replace("/*HIST*/null", json.dumps(hist, ensure_ascii=False, separators=(",", ":")))
 out = ROOT / "dist"
 out.mkdir(exist_ok=True)
