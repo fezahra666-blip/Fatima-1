@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Asperges 360</title>
+<style>/*LEAFLET_CSS*/</style>
+<style>/*APP_CSS*/</style>
+</head>
+<body>
+<header><b>🌱 Asperges 360</b><span style="display:flex;gap:10px;align-items:center"><small id="hdr"></small><button id="bell" class="bellbtn">🔔<i id="bn"></i></button></span></header>
+<main>
+  <section class="view on" id="v-carte">
+    <div class="bar"><select id="lay"></select><select id="layOpt" style="display:none"></select>
+      <button class="btn sec" id="png">📷 Image</button></div>
+    <div id="map"></div><div id="legend"></div>
+  </section>
+  <section class="view" id="v-saisie"></section>
+  <section class="view" id="v-suivi"></section>
+  <section class="view" id="v-meteo"></section>
+  <section class="view" id="v-plus"></section>
+</main>
+<nav>
+  <button data-v="carte" class="on"><span>🗺️</span>Carte</button>
+  <button data-v="saisie"><span>➕</span>Saisie</button>
+  <button data-v="suivi"><span>📊</span>Suivi</button>
+  <button data-v="meteo"><span>☀️</span>Météo</button>
+  <button data-v="plus"><span>⚙️</span>Plus</button>
+</nav>
+<div id="toast"></div>
+<div id="rem" style="display:none"></div>
+<script>/*LEAFLET_JS*/</script>
+<script>/*XLSX_JS*/</script>
+<script>
+'use strict';
+const P = /*PARCELLES*/null;
+const HIST = /*HIST*/null;
+/*APP_JS*/
+</script>
+</body>
+</html>

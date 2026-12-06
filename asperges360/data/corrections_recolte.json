@@ -1,0 +1,12 @@
+[
+  {
+    "parcelle": "Q04", "date": "2026-03-28", "champ": "cat1",
+    "original": 9019.0, "corrige": 901.9,
+    "raison": "Décalage de virgule probable : les jours voisins de Q04 sont entre 623 et 1559 kg ; 9019 kg est 6 fois la valeur la plus haute. À confirmer sur la feuille d'origine."
+  },
+  {
+    "parcelle": "M04", "date": "2026-03-27", "champ": "cat1",
+    "original": 6630.0, "corrige": 663.0,
+    "raison": "Décalage de virgule probable : les jours voisins de M04 sont entre 414 et 1048 kg ; 6630 kg est 6 fois la valeur la plus haute. À confirmer sur la feuille d'origine."
+  }
+]

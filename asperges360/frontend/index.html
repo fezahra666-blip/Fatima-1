@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASPERGES 360</title>
+<link rel="stylesheet" href="/static/vendor/leaflet.css">
+<link rel="stylesheet" href="/static/vendor/leaflet.draw.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div id="login" class="login hidden">
+  <form id="loginForm" class="card login-card">
+    <h1>ASPERGES <span>360</span></h1>
+    <p class="muted">Smart Asparagus Farm Management &amp; Remote Sensing Platform</p>
+    <label>E-mail <input name="email" type="email" autocomplete="username" required></label>
+    <label>Mot de passe <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary" type="submit">Se connecter</button>
+    <p id="loginErr" class="err"></p>
+  </form>
+</div>
+
+<div id="app" class="app hidden">
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn" aria-label="Menu">☰</button>
+    <div class="brand">ASPERGES <span>360</span></div>
+    <div class="grow"></div>
+    <span id="userInfo" class="muted"></span>
+    <button id="logoutBtn" class="btn small">Déconnexion</button>
+  </header>
+  <nav id="nav" class="nav">
+    <a href="#/dashboard" data-v="dashboard">📊 Tableau de bord</a>
+    <a href="#/parcelles" data-v="parcelles">🗺️ Parcelles &amp; carte</a>
+    <a href="#/recoltes" data-v="recoltes">🧺 Récoltes</a>
+    <a href="#/import" data-v="import">📥 Imports</a>
+    <div class="nav-sep">Modules à venir</div>
+    <span class="soon">🛰️ Télédétection</span>
+    <span class="soon">🌱 Stades phénologiques</span>
+    <span class="soon">🍬 Brix, turions, yeux</span>
+    <span class="soon">💧 Irrigation</span>
+    <span class="soon">🧪 Fertigation</span>
+    <span class="soon">🔬 Essais (S04…)</span>
+    <span class="soon">🐛 Phytosanitaire</span>
+    <span class="soon">🤖 Assistant IA</span>
+  </nav>
+  <main id="main" class="main"></main>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="/static/vendor/leaflet.js"></script>
+<script src="/static/vendor/leaflet.draw.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
