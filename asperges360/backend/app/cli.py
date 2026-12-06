@@ -33,8 +33,10 @@ def seed_parcelles(path):
     with db.tx() as c, open(path, newline="", encoding="utf-8") as f:
         ex = c.execute("SELECT id FROM exploitation LIMIT 1").fetchone()
         for r in csv.DictReader(f):
-            note = "À confirmer (écriture peu lisible sur la feuille source)" if r["statut_surface"].startswith("a_confirmer") \
-                else "Lue sur la feuille manuscrite de l'exploitation"
+            st = r["statut_surface"]
+            note = ("À confirmer (écriture peu lisible sur la feuille source)" if st.startswith("a_confirmer")
+                    else "Confirmée par l'exploitation" if st.startswith("confirme")
+                    else "Lue sur la feuille manuscrite de l'exploitation")
             n = c.execute("INSERT INTO parcelle(exploitation_id,code,nom,secteur,surface_declaree_ha,surface_note) "
                           "VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (code) DO NOTHING",
                           (ex["id"], r["code_plan"], r["alias_plan"] or None, r["secteur"],
