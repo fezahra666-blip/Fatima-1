@@ -261,7 +261,24 @@ async function viewImport() {
     <div class="drop"><p>Choisissez un fichier .kml ou .kmz contenant les polygones des parcelles.</p>
       <input type="file" id="kmlFile" accept=".kml,.kmz" ${canEdit() ? '' : 'disabled'}></div>
     <p class="muted">Rien n'est enregistré avant votre validation. Les anciennes limites d'une parcelle remplacée sont conservées dans son historique.</p>
-    <div id="preview"></div>`;
+    <div id="preview"></div>
+    <h2 style="margin-top:28px">Import Excel – suivi Brix, yeux, turions</h2>
+    <div class="drop"><p>Classeur avec une feuille « Base » (une ligne = une date × un bloc).</p>
+      <label style="max-width:420px;margin:0 auto 10px">Que représente la colonne « Brix » ?
+        <select id="brixType" ${canEdit() ? '' : 'disabled'}>
+          <option value="a_preciser">À préciser (à confirmer plus tard)</option>
+          <option value="racinaire">Brix racinaire</option>
+          <option value="turion">Brix des turions</option></select></label>
+      <input type="file" id="xlsFile" accept=".xlsx" ${canEdit() ? '' : 'disabled'}></div>
+    <p class="muted">Aperçu d'abord : rien n'est enregistré avant votre validation. Une mesure déjà en base n'est jamais écrasée (doublon ignoré, différence consignée en conflit).</p>
+    <div id="xlsPreview"></div>`;
+  $('#brixType').onchange = () => { if ($('#xlsFile').files[0]) $('#xlsFile').onchange(); };
+  $('#xlsFile').onchange = async () => {
+    const file = $('#xlsFile').files[0]; if (!file) return;
+    $('#xlsPreview').innerHTML = '<p class="muted">Analyse du classeur…</p>';
+    try { renderBrixReport(await postBrix(file, false), file); }
+    catch (err) { $('#xlsPreview').innerHTML = `<div class="alert">${esc(err.message)}</div>`; }
+  };
   $('#kmlFile').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     const fd = new FormData(); fd.append('file', file);
@@ -269,6 +286,44 @@ async function viewImport() {
       const r = await api('/import/kml', { method: 'POST', body: fd });
       renderPreview(r, parcelles);
     } catch (err) { $('#preview').innerHTML = `<div class="alert">${esc(err.message)}</div>`; }
+  };
+}
+
+function postBrix(file, commit) {
+  const fd = new FormData(); fd.append('file', file); fd.append('commit', commit ? 'true' : 'false');
+  fd.append('brix_type', $('#brixType').value);
+  return api('/import/brix-xlsx', { method: 'POST', body: fd });
+}
+
+function renderBrixReport(r, file) {
+  const o = r.operations, tot = k => ({ i: o[k].inserer, d: o[k].doublon, c: o[k].conflit });
+  const lab = { brix: 'Brix', brix_blanc: 'Brix blanc', turions_yeux: 'Yeux / turions / couronnes' };
+  const plage = Object.entries(r.hors_plage).map(([k, n]) => `${n} ${k.replace('_', ' ')}`).join(', ');
+  const nInserer = Object.values(o).reduce((a, x) => a + x.inserer, 0);
+  const ligne = (t, n) => `<tr><td>${esc(t)}</td><td class="n">${n}</td></tr>`;
+  $('#xlsPreview').innerHTML = `
+    ${r.deja_importe_le ? '<div class="alert">⚠️ Ce fichier a déjà été importé : il ne peut pas l\'être une seconde fois.</div>' : ''}
+    <div class="grid kpis">
+      <div class="card kpi"><div class="l">Lignes lues</div><div class="v">${r.lignes_lues}</div></div>
+      <div class="card kpi"><div class="l">Période</div><div class="v" style="font-size:16px">${esc(r.dates.min)} → ${esc(r.dates.max)}</div></div>
+      <div class="card kpi"><div class="l">Dates · parcelles</div><div class="v">${r.dates.nombre} · ${Object.keys(r.blocs).length}</div></div>
+      <div class="card kpi"><div class="l">Mesures à enregistrer</div><div class="v">${nInserer}</div></div>
+    </div>
+    <div class="card"><h3>Mesures</h3><div class="tablewrap"><table>
+      <tr><th>Type</th><th class="n">Nouvelles</th><th class="n">Déjà en base</th><th class="n">Conflits</th></tr>
+      ${Object.keys(lab).map(k => { const t = tot(k); return `<tr><td>${lab[k]}</td><td class="n">${t.i}</td><td class="n">${t.d}</td><td class="n">${t.c}</td></tr>`; }).join('')}
+    </table></div></div>
+    ${Object.keys(r.blocs_inconnus).length ? `<div class="alert">⚠️ Blocs inconnus ignorés : ${esc(Object.entries(r.blocs_inconnus).map(([k, n]) => k + ' (' + n + ')').join(', '))}</div>` : ''}
+    ${r.lignes_invalides.length ? `<div class="alert">⚠️ ${r.lignes_invalides.length}+ ligne(s) rejetée(s) : ${esc(r.lignes_invalides.slice(0, 5).map(x => 'ligne ' + x.ligne + ' (' + x.raison + ')').join(' ; '))}</div>` : ''}
+    ${plage ? `<div class="alert">ℹ️ Valeurs hors des plages plausibles du classeur : ${esc(plage)}. Elles sont <b>conservées</b> et marquées « hors plage » (à vérifier) ; rien n'est supprimé.</div>` : ''}
+    ${r.couronnes_supposees ? `<div class="alert">ℹ️ ${r.couronnes_supposees} ligne(s) dont le nombre de couronnes était « supposé » dans le classeur : ce nombre n'est pas importé (laissé vide).</div>` : ''}
+    ${r.valeurs_non_entieres.length ? `<div class="alert">ℹ️ Valeurs décimales inhabituelles pour des yeux/turions (conservées telles quelles, à vérifier) : ${esc(r.valeurs_non_entieres.slice(0, 7).map(x => x.bloc + ' ' + x.date + ' ' + x.champ + '=' + x.valeur).join(' ; '))}</div>` : ''}
+    ${r.exemples_conflits.length ? `<div class="alert">⚠️ ${o.brix.conflit + o.brix_blanc.conflit + o.turions_yeux.conflit} conflit(s) : la valeur existante est gardée, la valeur du fichier est consignée.</div>` : ''}
+    <div class="actions"><button class="btn primary" id="xlsCommit" ${nInserer && !r.deja_importe_le && canEdit() ? '' : 'disabled'}>Importer ${nInserer} mesure(s)</button></div>`;
+  $('#xlsCommit').onclick = async () => {
+    $('#xlsCommit').disabled = true;
+    try { const d = await postBrix(file, true); toast(`Import terminé : ${d.lignes_inserees} mesure(s) enregistrée(s)`); renderBrixReport({ ...d, deja_importe_le: true }, file); }
+    catch (err) { toast(err.message, true); $('#xlsCommit').disabled = false; }
   };
 }
 

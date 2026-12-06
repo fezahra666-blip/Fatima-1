@@ -119,6 +119,7 @@ CREATE TABLE parcelle (
   code text NOT NULL UNIQUE,
   nom text,                              -- alias d'usage (ex. 'BIOC 1' pour la parcelle S4)
   secteur text,                          -- ex. ASP1 / ASP2
+  type_ligne text CHECK (type_ligne IN ('mono','double')),   -- disposition des lignes de plantation
   surface_note text,                     -- ex. origine de la surface déclarée, à confirmer
   geom geometry(MultiPolygon,4326),
   centroide geometry(Point,4326),
@@ -286,22 +287,31 @@ CREATE TABLE releve_brix (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   parcelle_id uuid NOT NULL REFERENCES parcelle(id),
   date_releve date NOT NULL,
-  type text NOT NULL CHECK (type IN ('racinaire','turion','blanc')),
+  type text NOT NULL CHECK (type IN ('racinaire','turion','blanc','a_preciser')),  -- a_preciser : type non confirmé à l'import
   valeur numeric(6,2) NOT NULL CHECK (valeur >= 0),
   point_echantillon text, nb_echantillons int, observateur uuid REFERENCES utilisateur(id),
+  commentaire text,
+  hors_plage boolean NOT NULL DEFAULT false,   -- hors des plages plausibles de l'exploitation : conservée, à vérifier
+  lot_import_id uuid REFERENCES import_lot(id),
   empreinte text
 );
+CREATE INDEX releve_brix_pdt ON releve_brix (parcelle_id, date_releve, type);
 CREATE TABLE releve_turions_yeux (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   parcelle_id uuid NOT NULL REFERENCES parcelle(id),
   date_releve date NOT NULL,
-  nb_turions int CHECK (nb_turions >= 0),
-  nb_yeux int CHECK (nb_yeux >= 0),
+  nb_turions numeric(10,3) CHECK (nb_turions >= 0),   -- numérique : valeurs décimales présentes dans l'historique
+  nb_yeux numeric(10,3) CHECK (nb_yeux >= 0),
+  nb_couronnes int CHECK (nb_couronnes > 0),           -- NULL si non compté (ex. total bloc saisi sur 1 ligne)
   yeux_bons int CHECK (yeux_bons >= 0), yeux_faibles int CHECK (yeux_faibles >= 0),
-  unite_echantillon text,              -- ex. par plant, par m linéaire : à préciser
-  point_echantillon text, empreinte text,
+  unite_echantillon text,              -- ex. 'total_bloc', par plant, par m linéaire
+  point_echantillon text, commentaire text,
+  hors_plage boolean NOT NULL DEFAULT false,
+  lot_import_id uuid REFERENCES import_lot(id),
+  empreinte text,
   CHECK (yeux_bons IS NULL OR yeux_faibles IS NULL OR nb_yeux IS NULL OR yeux_bons + yeux_faibles <= nb_yeux)
 );
+CREATE INDEX releve_ty_pd ON releve_turions_yeux (parcelle_id, date_releve);
 
 -- ───────────── 7. Racines et réserves (module 07) ─────────────
 CREATE TABLE rhizotron (

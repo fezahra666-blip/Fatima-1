@@ -7,10 +7,12 @@ import unicodedata
 from typing import Any, Optional
 from xml.sax.saxutils import escape
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from starlette.concurrency import run_in_threadpool
 from psycopg import errors as pgerr
 from pydantic import BaseModel, Field
 
+from . import import_brix as ib
 from . import kml as kmlmod
 from .db import tx
 from .security import EDITORS, authenticate, current_user, make_token, require_role
@@ -372,3 +374,77 @@ def export_kml(u=Depends(current_user)):
     out.append("</Document></kml>")
     return Response("\n".join(out), media_type="application/vnd.google-earth.kml+xml",
                     headers={"Content-Disposition": 'attachment; filename="parcelles.kml"'})
+
+
+# ───────── Import Excel : suivi Brix / yeux / turions ─────────
+def _run_brix_import(data: bytes, filename: str, brix_type: str, commit: bool, user):
+    try:
+        rows, ranges, meta = ib.read_workbook(data)
+    except ib.ImportError_ as e:
+        raise HTTPException(422, str(e))
+    sha = hashlib.sha256(data).hexdigest()
+    with tx(user["id"] if commit else None) as c:
+        parcels = c.execute("SELECT id, code, nom, type_ligne FROM parcelle WHERE supprime_le IS NULL").fetchall()
+        ex_brix, ex_ty = {}, {}
+        for r in c.execute("SELECT parcelle_id, date_releve, type, valeur FROM releve_brix WHERE supprime_le IS NULL"):
+            ex_brix.setdefault((r["parcelle_id"], r["date_releve"], r["type"]), []).append(float(r["valeur"]))
+        for r in c.execute("SELECT parcelle_id, date_releve, nb_yeux, nb_turions, nb_couronnes "
+                           "FROM releve_turions_yeux WHERE supprime_le IS NULL"):
+            ex_ty.setdefault((r["parcelle_id"], r["date_releve"]), []).append(
+                tuple(None if v is None else float(v) for v in (r["nb_yeux"], r["nb_turions"], r["nb_couronnes"])))
+        ops, rep, statuts = ib.plan(rows, ranges, parcels, ex_brix, ex_ty, brix_type)
+        deja = c.execute("SELECT importe_le FROM import_lot WHERE sha256=%s", (sha,)).fetchone()
+        rep.update({"sha256": sha, "nom_fichier": filename, "brix_type": brix_type, "plages_classeur": ranges,
+                    "deja_importe_le": deja["importe_le"] if deja else None, "importe": False})
+        if not commit:
+            return rep
+        if deja:
+            raise HTTPException(409, "Ce fichier a déjà été importé")
+        lot = c.execute("INSERT INTO import_lot(type_source,nom_fichier,sha256,cible,mapping,statut,nb_lignes,importe_par) "
+                        "VALUES ('xlsx',%s,%s,'releve_brix + releve_turions_yeux',%s::jsonb,'importe',%s,%s) RETURNING id",
+                        (filename, sha, json.dumps({"colonnes": meta["colonnes"], "brix_type": brix_type}),
+                         len(rows), user["id"])).fetchone()["id"]
+        brix_rows, ty_rows, conflits = [], [], []
+        for o in ops:
+            if o["statut"] == "conflit":
+                conflits.append((lot, "releve_turions_yeux" if o["kind"] == "turions_yeux" else "releve_brix",
+                                 json.dumps({"bloc": o["code"], "date": o["date"].isoformat(), "valeurs": o["existant"]}),
+                                 json.dumps({"bloc": o["code"], "date": o["date"].isoformat(), "valeurs": o["vals"]})))
+            elif o["statut"] == "inserer":
+                if o["kind"] == "turions_yeux":
+                    y, t, n = o["vals"]
+                    ty_rows.append((o["parcelle_id"], o["date"], t, y, None if n is None else int(n), "total_bloc",
+                                    o["commentaire"], o["hors_plage"], lot, o["empreinte"]))
+                else:
+                    brix_rows.append((o["parcelle_id"], o["date"], brix_type if o["kind"] == "brix" else "blanc",
+                                      o["vals"], o["commentaire"], o["hors_plage"], lot, o["empreinte"]))
+        with c.cursor() as cur:
+            cur.executemany("INSERT INTO releve_brix(parcelle_id,date_releve,type,valeur,commentaire,hors_plage,lot_import_id,empreinte) "
+                            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (empreinte) WHERE empreinte IS NOT NULL DO NOTHING", brix_rows)
+            cur.executemany("INSERT INTO releve_turions_yeux(parcelle_id,date_releve,nb_turions,nb_yeux,nb_couronnes,unite_echantillon,"
+                            "commentaire,hors_plage,lot_import_id,empreinte) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                            "ON CONFLICT (empreinte) WHERE empreinte IS NOT NULL DO NOTHING", ty_rows)
+            cur.executemany("INSERT INTO import_conflit(lot_id,cible_table,valeur_existante,valeur_importee) "
+                            "VALUES (%s,%s,%s::jsonb,%s::jsonb)", conflits)
+            raw = [(lot, "Base", r["ligne"], json.dumps({k: (v.isoformat() if hasattr(v, "isoformat") else v)
+                                                         for k, v in r.items() if k != "ligne"}),
+                    statuts.get(r["ligne"], "erreur")) for r in rows]
+            cur.executemany("INSERT INTO import_ligne_brute(lot_id,feuille,num_ligne,contenu,statut) "
+                            "VALUES (%s,%s,%s,%s::jsonb,%s)", raw)
+        for code, tl in rep["type_ligne_proposes"].items():   # n'écrase jamais une valeur existante
+            c.execute("UPDATE parcelle SET type_ligne=%s WHERE code=%s AND type_ligne IS NULL", (tl, code))
+        n_ins = len(brix_rows) + len(ty_rows)
+        c.execute("UPDATE import_lot SET nb_inserees=%s, nb_conflits=%s, nb_erreurs=%s, rapport=%s::jsonb WHERE id=%s",
+                  (n_ins, len(conflits), len(rep["lignes_invalides"]), json.dumps(rep, default=str), lot))
+        rep["importe"] = True
+        rep["lignes_inserees"] = n_ins
+    return rep
+
+
+@router.post("/import/brix-xlsx")
+async def import_brix_xlsx(file: UploadFile = File(...), brix_type: str = Form("a_preciser"),
+                           commit: bool = Form(False), u=Depends(require_role(*EDITORS))):
+    if brix_type not in ib.BRIX_TYPES:
+        raise HTTPException(422, "Type de Brix invalide")
+    data = await file.read()
+    return await run_in_threadpool(_run_brix_import, data, file.filename or "import.xlsx", brix_type, commit, u)

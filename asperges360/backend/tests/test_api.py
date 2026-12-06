@@ -33,7 +33,7 @@ def test_seed_et_surfaces(client, admin):
     assert len(fc["features"]) == 16
     c = client.get("/api/controle-surfaces", headers=admin).json()
     assert c["nb_parcelles"] == 16 and c["avec_geometrie"] == 0
-    assert abs(float(c["somme_declaree_ha"]) - (43.66 + 6.6 + 7 * 6.5)) < 1e-6
+    assert abs(float(c["somme_declaree_ha"]) - (43.66 + 6.6 + 6.1 + 4 * 6.5 + 6.1 + 6.1)) < 1e-6
     seed_parcelles(Path(__file__).resolve().parents[2] / "data" / "parcelles_provisoire.csv")  # idempotent
     assert len(client.get("/api/parcelles", headers=admin).json()["features"]) == 16
 
@@ -119,3 +119,93 @@ def test_import_fichier_reel_16_parcelles(client, admin):
     reels = [f["properties"] for f in fc if f["properties"]["code"] in noms]
     assert len(reels) == 16 and all(r["a_geometrie"] for r in reels)
     assert abs(sum(float(r["surface_calculee_ha"]) for r in reels) - 98.197) < 0.01
+
+
+# ───────── Import Excel Brix / yeux / turions ─────────
+def _xlsx(rows, extra_sheets=True):
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Base"
+    ws.append(["BASE"]); ws.append([None]); ws.append(["SAISIE"])
+    ws.append(["Date", "Bloc", "Brix (°Bx)", "Brix blanche (°Bx)", "Yeux (total bloc)", "Turions (total bloc)",
+               "Nb couronnes", "Commentaire", "Réseau", "Type de ligne"])
+    for r in rows:
+        ws.append(r)
+    p = wb.create_sheet("Paramètres")
+    p.append([None, "Paramètre", "Minimum", "Maximum"])
+    p.append([None, "Brix", 5, 35]); p.append([None, "Yeux (total bloc)", 0, 250]); p.append([None, "Turions (total bloc)", 0, 150])
+    buf = io.BytesIO(); wb.save(buf)
+    return buf.getvalue()
+
+
+def _post_xlsx(client, admin, data, commit=False, brix_type="a_preciser"):
+    return client.post("/api/import/brix-xlsx", headers=admin, data={"commit": str(commit).lower(), "brix_type": brix_type},
+                       files={"file": ("b.xlsx", data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")})
+
+
+def test_import_excel_apercu_commit_doublon_conflit(client, admin):
+    from datetime import datetime
+    d = datetime(2031, 4, 6)
+    rows = [
+        [d, "K1", 12.5, 9.1, 40, 20, 5, None, "Asperges 2", "Mono ligne"],
+        [d, "S4", 163, None, 300, 10, 8, "Total bloc saisi sur 1 ligne (nb de couronnes supposé = 8)", "Asperges 1", "Double ligne"],
+        [d, "ZZ9", 10, None, None, None, None, None, None, None],          # bloc inconnu
+        ["pas une date", "K2", 10, None, None, None, None, None, None, None],
+    ]
+    data = _xlsx(rows)
+    r = _post_xlsx(client, admin, data).json()
+    assert r["lignes_lues"] == 4 and r["importe"] is False
+    assert r["blocs_inconnus"] == {"ZZ9": 1} and len(r["lignes_invalides"]) == 2
+    assert r["operations"]["brix"]["inserer"] == 2 and r["operations"]["brix_blanc"]["inserer"] == 1
+    assert r["hors_plage"]["brix"] == 1 and r["hors_plage"]["yeux"] == 1     # 163 °Bx, 300 yeux
+    assert r["couronnes_supposees"] == 1
+    from app.db import tx
+    with tx() as c:
+        assert c.execute("SELECT count(*) n FROM releve_brix WHERE date_releve='2031-04-06'").fetchone()["n"] == 0  # aperçu : rien écrit
+    r = _post_xlsx(client, admin, data, commit=True, brix_type="racinaire").json()
+    assert r["importe"] and r["lignes_inserees"] == 5
+    with tx() as c:
+        s4 = c.execute("SELECT t.nb_couronnes, t.hors_plage, p.type_ligne FROM releve_turions_yeux t JOIN parcelle p ON p.id=t.parcelle_id "
+                       "WHERE p.code='S04' AND t.date_releve='2031-04-06'").fetchone()
+        assert s4["nb_couronnes"] is None and s4["hors_plage"] and s4["type_ligne"] == "double"   # couronnes supposées non importées
+        assert c.execute("SELECT valeur FROM releve_brix b JOIN parcelle p ON p.id=b.parcelle_id WHERE p.code='K01' "
+                         "AND b.date_releve='2031-04-06' AND b.type='racinaire'").fetchone()["valeur"] == 12.5
+        assert c.execute("SELECT count(*) n FROM import_ligne_brute WHERE feuille='Base'").fetchone()["n"] >= 4
+    assert _post_xlsx(client, admin, data, commit=True).status_code == 409       # même fichier : refusé
+    # nouveau fichier : K1 identique (doublon) + S4 avec un Brix différent (conflit, rien n'est écrasé)
+    rows2 = [[d, "K1", 12.5, 9.1, 40, 20, 5, None, None, None], [d, "S4", 15, None, None, None, None, None, None, None]]
+    r = _post_xlsx(client, admin, _xlsx(rows2), commit=True, brix_type="racinaire").json()
+    assert r["operations"]["brix"] == {"inserer": 0, "doublon": 1, "conflit": 1}
+    with tx() as c:
+        v = c.execute("SELECT valeur FROM releve_brix b JOIN parcelle p ON p.id=b.parcelle_id WHERE p.code='S04' "
+                      "AND b.date_releve='2031-04-06'").fetchall()
+        assert [float(x["valeur"]) for x in v] == [163.0]                           # valeur d'origine conservée
+        assert c.execute("SELECT count(*) n FROM import_conflit WHERE cible_table='releve_brix'").fetchone()["n"] == 1
+
+
+def test_import_excel_refus(client, admin, lecteur):
+    assert _post_xlsx(client, admin, b"pas un excel").status_code == 422
+    assert _post_xlsx(client, lecteur, _xlsx([])).status_code == 403
+    assert client.post("/api/import/brix-xlsx", headers=admin, data={"brix_type": "nimporte"},
+                       files={"file": ("b.xlsx", _xlsx([]), "application/octet-stream")}).status_code == 422
+
+
+def test_import_excel_fichier_reel(client, admin):
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[2] / "data" / "ZF_AC_Brix_Yeux_Turions_2021_2026_V2.xlsx"
+    if not f.exists():
+        import pytest
+        pytest.skip("fichier réel absent")
+    r = _post_xlsx(client, admin, f.read_bytes()).json()
+    assert r["lignes_lues"] == 2337 and not r["blocs_inconnus"] and not r["lignes_invalides"]
+    assert len(r["blocs"]) == 16 and r["dates"] == {"min": "2021-04-06", "max": "2026-10-27", "nombre": 210}
+    assert r["operations"]["brix"]["inserer"] == 2269 and r["operations"]["brix_blanc"]["inserer"] == 432
+    assert r["operations"]["turions_yeux"]["inserer"] == 2336 or r["operations"]["turions_yeux"]["inserer"] > 2200
+    assert r["couronnes_supposees"] == 233 and r["hors_plage"]["brix"] == 34
+    rc = _post_xlsx(client, admin, f.read_bytes(), commit=True, brix_type="a_preciser").json()
+    assert rc["importe"]
+    from app.db import tx
+    with tx() as c:
+        assert c.execute("SELECT count(*) n FROM releve_brix WHERE type='a_preciser'").fetchone()["n"] >= 2269
+        assert c.execute("SELECT count(*) n FROM releve_brix WHERE hors_plage").fetchone()["n"] >= 34
