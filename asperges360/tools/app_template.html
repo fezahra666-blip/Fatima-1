@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Asperges 360</title>
+<style>/*LEAFLET_CSS*/</style>
+<style>
+  :root{--g:#2f6b3a;--g2:#eef4ee;--b:#dfe6df;--t:#1f2a1f;--m:#667;--warn:#b26a00}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:system-ui,sans-serif;color:var(--t);display:flex;flex-direction:column;height:100dvh;background:#f6f8f6}
+  header{background:var(--g);color:#fff;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  header b{font-size:17px} header small{font-size:12px;opacity:.9;text-align:right}
+  main{flex:1;overflow:auto;position:relative}
+  .view{display:none;padding:10px;min-height:100%} .view.on{display:block}
+  #v-carte{padding:0;display:none;flex-direction:column;height:100%} #v-carte.on{display:flex}
+  #map{flex:1;min-height:240px}
+  nav{display:flex;background:#fff;border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;border:0;background:none;padding:8px 2px;font-size:11px;color:var(--m)} nav button span{display:block;font-size:20px}
+  nav button.on{color:var(--g);font-weight:700;background:var(--g2)}
+  .bar{display:flex;gap:6px;padding:6px;background:#fff;border-bottom:1px solid var(--b);flex-wrap:wrap;align-items:center}
+  select,input,textarea,button.btn{font:inherit;padding:9px;border:1px solid #bcc7bc;border-radius:8px;background:#fff;max-width:100%}
+  input[type=checkbox]{width:auto;padding:0}
+  label{display:block;font-size:13px;color:var(--m);margin:10px 0 3px}
+  button.btn{background:var(--g);color:#fff;border-color:var(--g);font-weight:600} button.btn.sec{background:#fff;color:var(--g)}
+  button.btn.danger{background:#fff;color:#b3261e;border-color:#b3261e}
+  .card{background:#fff;border:1px solid var(--b);border-radius:10px;padding:10px;margin-bottom:10px}
+  .card h3{margin:0 0 8px;font-size:15px}
+  .muted{color:var(--m);font-size:12px} .warn{background:#fff6e5;border:1px solid #f0c36d;color:#6b4300;border-radius:8px;padding:8px;font-size:13px;margin:8px 0}
+  .ok{background:#e9f6ec;border:1px solid #9ad0a6;color:#1d5b2c;border-radius:8px;padding:8px;font-size:13px;margin:8px 0}
+  table{border-collapse:collapse;width:100%;font-size:13px} th,td{padding:6px 6px;border-bottom:1px solid #e8ece8;text-align:left;vertical-align:top}
+  th{background:var(--g2);position:sticky;top:0} td.n,th.n{text-align:right;font-variant-numeric:tabular-nums} tr.p{cursor:pointer}
+  .tw{overflow:auto;max-height:55vh}
+  .tag{display:inline-block;border-radius:3px;padding:0 5px;font-size:11px;color:#fff}
+  .chips{display:flex;flex-wrap:wrap;gap:6px} .chip{border:1px solid #bcc7bc;border-radius:16px;padding:6px 10px;font-size:13px;background:#fff}
+  .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+  .seg{display:flex;gap:6px;overflow:auto;padding-bottom:4px} .seg .chip{white-space:nowrap}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px} .row2 label{margin-top:0}
+  .lbl{background:rgba(255,255,255,.88);border:0;border-radius:3px;padding:1px 4px;font-size:11px;font-weight:700;box-shadow:none;text-align:center;line-height:1.15}
+  #legend{padding:6px 10px;background:#fff;border-top:1px solid var(--b);font-size:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  .grad{display:inline-block;width:110px;height:10px;border-radius:5px;background:linear-gradient(90deg,#f4e7a0,#2b7a3a);vertical-align:-1px;margin:0 4px}
+  .del{border:0;background:none;color:#b3261e;font-size:18px}
+  #toast{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 14px;border-radius:8px;font-size:14px;display:none;z-index:3000;max-width:90vw}
+</style>
+</head>
+<body>
+<header><b>🌱 Asperges 360</b><small id="hdr"></small></header>
+<main>
+  <section class="view on" id="v-carte">
+    <div class="bar"><select id="lay"></select><select id="layOpt" style="display:none"></select>
+      <button class="btn sec" id="png">📷 Image</button></div>
+    <div id="map"></div><div id="legend"></div>
+  </section>
+  <section class="view" id="v-saisie"></section>
+  <section class="view" id="v-suivi"></section>
+  <section class="view" id="v-meteo"></section>
+  <section class="view" id="v-export"></section>
+</main>
+<nav>
+  <button data-v="carte" class="on"><span>🗺️</span>Carte</button>
+  <button data-v="saisie"><span>➕</span>Saisie</button>
+  <button data-v="suivi"><span>📊</span>Suivi</button>
+  <button data-v="meteo"><span>☀️</span>Météo</button>
+  <button data-v="export"><span>📤</span>Export</button>
+</nav>
+<div id="toast"></div>
+<script>/*LEAFLET_JS*/</script>
+<script>/*XLSX_JS*/</script>
+<script>
+'use strict';
+const P = /*PARCELLES*/null;
+const HIST = /*HIST*/null;
+const SECT = { ASP1: '#e8a317', ASP2: '#2a9d8f' };
+const STADES = [['DORMANCE', 'Dormance', '#7f8c8d'], ['EMERGENCE', 'Émergence', '#a3d977'], ['TURIONS', 'Développement des turions', '#4caf50'],
+  ['RECOLTE', 'Récolte', '#1b7f3b'], ['VEGETATIF', 'Développement végétatif', '#00a6a6'], ['FEUILLAGE', 'Développement du feuillage', '#2c7fb8'],
+  ['SENESCENCE', 'Sénescence', '#e6a23c'], ['RESERVES', 'Reconstitution des réserves', '#8e5ea2'], ['REPOS', 'Repos végétatif', '#b0bec5']];
+const STN = Object.fromEntries(STADES.map(s => [s[0], s]));
+const TRT_TYPES = ['Traitement phytosanitaire', 'Fertigation / engrais', 'Désherbage', 'Autre'];
+const KEY = 'asperges360_v1', KEY_M = 'asperges360_meteo', KEY_X = 'asperges360_export';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (x, d = 2) => (x === null || x === undefined || isNaN(x)) ? '—' : Number(x).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const today = () => new Date().toLocaleDateString('sv');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const PB = Object.fromEntries(P.map(p => [p.code, p]));
+
+// ── Stockage local ────────────────────────────────────────────────
+let canSave = true;
+function emptyS() { return { brix: [], ty: [], rec: [], stade: [], trt: [] }; }
+function load() { try { return Object.assign(emptyS(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { canSave = false; return emptyS(); } }
+let S = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); canSave = true; } catch (e) { canSave = false; toast('⚠️ Enregistrement impossible sur cet appareil'); } header(); }
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2800); }
+function nSaisies() { return S.brix.length + S.ty.length + S.rec.length + S.stade.length + S.trt.length; }
+function header() {
+  const lx = localStorage.getItem(KEY_X); let s = `${nSaisies()} saisie(s)`;
+  if (nSaisies()) s += lx ? ` · sauvegarde il y a ${Math.floor((Date.now() - +lx) / 864e5)} j` : ' · jamais sauvegardé !';
+  $('#hdr').innerHTML = esc(s) + (canSave ? '' : '<br>⚠️ stockage indisponible');
+}
+
+// ── Données unifiées (historique intégré + saisies) ───────────────
+const camp = d => { const y = +d.slice(0, 4), m = +d.slice(5, 7); return m >= 10 ? `${y}/${y + 1}` : `${y - 1}/${y}`; };
+const numero = d => +d.slice(5, 7) >= 7 ? 2 : 1;
+const brix = () => HIST.brix.map(r => ({ p: r[0], d: r[1], t: r[2], v: r[3], src: 'historique' })).concat(S.brix.map(x => ({ ...x, src: 'saisie' })));
+const ty = () => HIST.ty.map(r => ({ p: r[0], d: r[1], y: r[2], t: r[3], c: r[4], src: 'historique' })).concat(S.ty.map(x => ({ ...x, src: 'saisie' })));
+const rec = () => HIST.rec.map(r => ({ p: r[0], d: r[1], camp: r[2], n: r[3], c1: r[4], c2: r[5], src: 'historique' })).concat(S.rec.map(x => ({ ...x, src: 'saisie' })));
+const stades = () => S.stade.map(x => ({ ...x, src: 'saisie' }));
+const lastOf = (arr, p, f = () => true) => arr.filter(x => x.p === p && f(x)).sort((a, b) => a.d < b.d ? 1 : -1)[0];
+const campagnes = () => [...new Set(rec().map(r => r.camp))].sort();
+function surfaceCarte(p) {
+  const R = 6378137, rad = Math.PI / 180, ring = r => { let s = 0; for (let i = 0; i < r.length - 1; i++) s += (r[i + 1][0] - r[i][0]) * rad * (2 + Math.sin(r[i][1] * rad) + Math.sin(r[i + 1][1] * rad)); return Math.abs(s * R * R / 2) / 1e4; };
+  return p.geometry.coordinates.reduce((t, poly) => t + ring(poly[0]) - poly.slice(1).reduce((a, h) => a + ring(h), 0), 0);
+}
+P.forEach(p => p.carte = surfaceCarte(p));
+const TOTAL_HA = P.reduce((a, p) => a + p.declaree, 0);
+function rendement(p, c, n) { // t/ha net (CAT 1) par parcelle, campagne, n° de récolte (n absent = les deux)
+  const kg = rec().filter(r => r.p === p && r.camp === c && (!n || r.n === n)).reduce((a, r) => a + r.c1, 0);
+  return kg ? kg / 1000 / PB[p].declaree : null;
+}
+
+// ── Navigation ────────────────────────────────────────────────────
+function show(v) {
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  if (v === 'carte') { setTimeout(() => { map.invalidateSize(); colorize(); }, 50); }
+  if (v === 'saisie') viewSaisie(); if (v === 'suivi') viewSuivi(); if (v === 'meteo') viewMeteo(); if (v === 'export') viewExport();
+}
+$$('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+
+// ── Carte ─────────────────────────────────────────────────────────
+const map = L.map('map');
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagerie © Esri' }).addTo(map);
+const lyr = {};
+P.forEach(p => {
+  const l = L.geoJSON({ type: 'Feature', geometry: p.geometry }, { style: { color: '#fff', weight: 2, fillOpacity: .55 } }).addTo(map);
+  l.bindTooltip(p.code, { permanent: true, direction: 'center', className: 'lbl' });
+  l.bindPopup(() => popup(p.code));
+  lyr[p.code] = l;
+});
+const bounds = L.featureGroup(Object.values(lyr)).getBounds();
+map.fitBounds(bounds, { padding: [10, 10] });
+$('#lay').innerHTML = [['stade', 'Stade phénologique'], ['brix', 'Dernier Brix racinaire'], ['rend', 'Rendement récolte'], ['trt', 'Traitement (surface traitée)']]
+  .map(o => `<option value="${o[0]}">${o[1]}</option>`).join('');
+$('#lay').onchange = () => { fillOpt(); colorize(); }; $('#layOpt').onchange = colorize;
+function fillOpt() {
+  const m = $('#lay').value, o = $('#layOpt'); o.style.display = (m === 'rend' || m === 'trt') ? '' : 'none';
+  if (m === 'rend') { const c = campagnes(); o.innerHTML = c.map(x => `<option>${x}</option>`).join(''); o.value = c[c.length - 1]; }
+  if (m === 'trt') { const t = [...S.trt].sort((a, b) => a.d < b.d ? 1 : -1); o.innerHTML = t.length ? t.map(x => `<option value="${x.id}">${x.d} · ${esc(x.produit || x.type)}</option>`).join('') : '<option value="">(aucun traitement saisi)</option>'; }
+}
+let cur = { title: '', cells: {}, legend: '' };
+function ramp(v, lo, hi) { const k = hi > lo ? (v - lo) / (hi - lo) : 1, a = [244, 231, 160], b = [43, 122, 58]; return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k)).join(',')})`; }
+function colorize() {
+  const m = $('#lay').value, cells = {}; let title = '', legend = '';
+  if (m === 'stade') {
+    title = 'Stade phénologique'; const used = new Set();
+    P.forEach(p => { const s = lastOf(stades(), p.code); if (s) { used.add(s.s); cells[p.code] = { c: STN[s.s][2], l: p.code, i: `Stade : <b>${STN[s.s][1]}</b> (depuis le ${s.d})` }; } else cells[p.code] = { c: '#9aa5a0', l: p.code, i: 'Stade : non saisi' }; });
+    legend = STADES.filter(s => used.has(s[0])).map(s => `<span><i class="sw" style="background:${s[2]}"></i>${s[1]}</span>`).join('') + `<span><i class="sw" style="background:#9aa5a0"></i>non saisi</span>`;
+  } else if (m === 'brix') {
+    title = 'Dernier Brix racinaire (°Brix)'; const v = {};
+    P.forEach(p => { const b = lastOf(brix(), p.code, x => x.t === 'racinaire'); if (b) v[p.code] = b; });
+    const vs = Object.values(v).map(b => b.v), lo = Math.min(...vs), hi = Math.max(...vs);
+    P.forEach(p => { const b = v[p.code]; cells[p.code] = b ? { c: ramp(b.v, lo, hi), l: `${p.code}<br>${fmt(b.v, 1)}`, i: `Brix racinaire : <b>${fmt(b.v, 1)}</b> (${b.d})` } : { c: '#9aa5a0', l: p.code, i: 'Pas de Brix' }; });
+    legend = vs.length ? `<span>${fmt(lo, 1)}<i class="grad"></i>${fmt(hi, 1)} °Brix (échelle relative à cette carte)</span>` : '';
+  } else if (m === 'rend') {
+    const c = $('#layOpt').value; title = `Rendement net CAT 1 – campagne ${c} (t/ha)`;
+    const v = {}; P.forEach(p => { const r = rendement(p.code, c); if (r != null) v[p.code] = r; });
+    const vs = Object.values(v), lo = Math.min(...vs), hi = Math.max(...vs);
+    P.forEach(p => { const r = v[p.code]; cells[p.code] = r != null ? { c: ramp(r, lo, hi), l: `${p.code}<br>${fmt(r, 1)}`, i: `Rendement net ${c} : <b>${fmt(r, 2)} t/ha</b>` } : { c: '#9aa5a0', l: p.code, i: 'Pas de récolte' }; });
+    legend = vs.length ? `<span>${fmt(lo, 1)}<i class="grad"></i>${fmt(hi, 1)} t/ha (échelle relative à cette carte)</span>` : '';
+  } else {
+    const t = S.trt.find(x => x.id === $('#layOpt').value);
+    title = t ? `Traitement du ${t.d} – ${t.produit || t.type}` : 'Traitement : aucun saisi';
+    P.forEach(p => { const it = t && t.items.find(i => i.p === p.code), pc = it ? it.ha / p.declaree : 0;
+      cells[p.code] = { c: !it ? '#9aa5a0' : pc >= .995 ? '#2e9d4a' : '#f0a030', l: it ? `${p.code}<br>${fmt(it.ha, 1)} ha` : p.code,
+        i: it ? `Traité : <b>${fmt(it.ha)} ha</b> sur ${fmt(p.declaree)} ha (${fmt(pc * 100, 0)} %)` : 'Non traité' }; });
+    legend = `<span><i class="sw" style="background:#2e9d4a"></i>entièrement traitée</span><span><i class="sw" style="background:#f0a030"></i>partiellement</span><span><i class="sw" style="background:#9aa5a0"></i>non traitée</span>`;
+    if (t) legend += `<span><b>${fmt(t.items.reduce((a, i) => a + i.ha, 0))} ha traités</b></span>`;
+  }
+  P.forEach(p => { const c = cells[p.code]; lyr[p.code].setStyle({ fillColor: c.c, fillOpacity: .62, color: '#fff' }); lyr[p.code].setTooltipContent(c.l); });
+  cur = { title, cells, legend }; $('#legend').innerHTML = legend || '&nbsp;';
+}
+function popup(code) {
+  const p = PB[code], c = cur.cells[code];
+  return `<b>${p.code}</b>${p.alias ? ' (' + p.alias + ')' : ''} · ${p.secteur}<br>Surface : ${fmt(p.declaree)} ha<br>${c ? c.i : ''}<br><a href="#" onclick="openParcelle('${p.code}');return false">Voir le suivi →</a>`;
+}
+window.openParcelle = code => { map.closePopup(); sel = code; show('suivi'); };
+
+// Image de la carte : dessinée à la main (polygones + étiquettes + légende), sans dépendre des tuiles satellite
+$('#png').onclick = async () => {
+  const W = 1600, pad = 60, H = 1400, ring = p => p.geometry.coordinates.flatMap(poly => poly[0]);
+  const pts = P.flatMap(ring), lon0 = Math.min(...pts.map(a => a[0])), lon1 = Math.max(...pts.map(a => a[0])), lat0 = Math.min(...pts.map(a => a[1])), lat1 = Math.max(...pts.map(a => a[1]));
+  const k = Math.cos((lat0 + lat1) / 2 * Math.PI / 180), w = (lon1 - lon0) * k, h = lat1 - lat0, top = 150, bottom = 130;
+  const sc = Math.min((W - 2 * pad) / w, (H - top - bottom) / h), cw = w * sc + 2 * pad, ch = h * sc + top + bottom;
+  const cv = document.createElement('canvas'); cv.width = Math.round(cw); cv.height = Math.round(ch); const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  const X = lo => pad + (lo - lon0) * k * sc, Y = la => top + (lat1 - la) * sc;
+  g.fillStyle = '#2f6b3a'; g.fillRect(0, 0, cv.width, 90); g.fillStyle = '#fff'; g.font = 'bold 38px sans-serif'; g.fillText('Asperges 360', pad, 58);
+  g.fillStyle = '#1f2a1f'; g.font = 'bold 32px sans-serif'; g.fillText(cur.title, pad, 130);
+  P.forEach(p => { const c = cur.cells[p.code]; g.fillStyle = c.c; g.strokeStyle = '#333'; g.lineWidth = 2;
+    p.geometry.coordinates.forEach(poly => { g.beginPath(); poly[0].forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fill(); g.stroke(); });
+    const r = ring(p), cx = X(r.reduce((a, q) => a + q[0], 0) / r.length), cy = Y(r.reduce((a, q) => a + q[1], 0) / r.length);
+    const lines = c.l.split('<br>'); g.textAlign = 'center'; g.fillStyle = '#000'; g.font = 'bold 30px sans-serif';
+    lines.forEach((t, i) => g.fillText(t, cx, cy + i * 34 - (lines.length - 1) * 12)); g.textAlign = 'left'; });
+  g.font = '26px sans-serif'; g.fillStyle = '#333'; g.fillText(cur.legend.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150), pad, ch - 62);
+  g.font = '22px sans-serif'; g.fillStyle = '#777'; g.fillText('Carte du ' + today() + ' · surfaces déclarées par l\'exploitation', pad, ch - 24);
+  cv.toBlob(async b => {
+    const f = new File([b], `asperges360_carte_${$('#lay').value}_${today()}.png`, { type: 'image/png' });
+    try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: cur.title }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Image enregistrée');
+  }, 'image/png');
+};
+
+// ── Saisie ────────────────────────────────────────────────────────
+let sType = 'stade', selP = new Set(), saisieDate = today(), lastP = P[0].code;
+const TYPES = [['stade', '🌿 Stade'], ['brix', '🍬 Brix'], ['ty', '🔢 Yeux / turions'], ['rec', '🧺 Récolte'], ['trt', '💧 Traitement']];
+const num = v => { const t = String(v ?? '').trim().replace(',', '.'); if (t === '') return null; const x = Number(t); return isFinite(x) ? x : NaN; };
+const pOpts = (sel) => P.map(p => `<option value="${p.code}" ${p.code === sel ? 'selected' : ''}>${p.code} – ${p.secteur} (${fmt(p.declaree)} ha)</option>`).join('');
+function chipsP() {
+  return `<div class="chips" style="margin-bottom:6px"><button class="chip" data-q="all">Toutes</button><button class="chip" data-q="ASP1">ASP1</button><button class="chip" data-q="ASP2">ASP2</button><button class="chip" data-q="none">Aucune</button></div>
+  <div class="chips" id="pch">${P.map(p => `<button class="chip ${selP.has(p.code) ? 'on' : ''}" data-p="${p.code}">${p.code}</button>`).join('')}</div>`;
+}
+function viewSaisie() {
+  const v = $('#v-saisie');
+  v.innerHTML = `<div class="seg">${TYPES.map(t => `<button class="chip ${t[0] === sType ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>
+  <div class="card"><label>Date</label><input type="date" id="fd" value="${saisieDate}">${formHtml()}<div style="margin-top:12px"><button class="btn" id="fsave" style="width:100%">Enregistrer</button></div><div id="fmsg"></div></div>
+  <div class="card"><h3>Mes dernières saisies</h3><div id="mylist"></div></div>`;
+  $$('[data-t]').forEach(b => b.onclick = () => { sType = b.dataset.t; saisieDate = $('#fd').value; viewSaisie(); });
+  $('#fd').onchange = () => { saisieDate = $('#fd').value; upd(); };
+  $$('[data-q]').forEach(b => b.onclick = () => { const q = b.dataset.q; selP = new Set(P.filter(p => q === 'all' || (q !== 'none' && p.secteur === q)).map(p => p.code)); viewSaisie(); });
+  $$('[data-p]').forEach(b => b.onclick = () => { const c = b.dataset.p; selP.has(c) ? selP.delete(c) : selP.add(c); b.classList.toggle('on'); if (sType === 'trt') renderTrtRows(); });
+  if (sType === 'trt') renderTrtRows(); upd(); $('#fsave').onclick = saveForm; listMine();
+}
+function upd() { const e = $('#recinfo'); if (e) e.textContent = `Campagne ${camp($('#fd').value)} · récolte n° ${numero($('#fd').value)}`; }
+function formHtml() {
+  if (sType === 'stade') return `<label>Stade</label><select id="f1">${STADES.map(s => `<option value="${s[0]}">${s[1]}</option>`).join('')}</select><label>Parcelles concernées</label>${chipsP()}`;
+  if (sType === 'trt') return `<label>Type</label><select id="f1">${TRT_TYPES.map(t => `<option>${t}</option>`).join('')}</select>
+    <label>Produit (facultatif)</label><input id="f2" maxlength="80" placeholder="nom du produit"><label>Dose / remarque (facultatif)</label><input id="f3" maxlength="120">
+    <label>Parcelles traitées</label>${chipsP()}<div id="trows"></div>`;
+  const sel = `<label>Parcelle</label><select id="fp">${pOpts(lastP)}</select>`;
+  if (sType === 'brix') return sel + `<div class="row2"><div><label>Type</label><select id="f1"><option value="racinaire">Racinaire</option><option value="turion">Turion</option><option value="blanc">Blanche</option></select></div><div><label>°Brix</label><input id="f2" inputmode="decimal"></div></div>`;
+  if (sType === 'ty') return sel + `<div class="row2"><div><label>Yeux (total bloc)</label><input id="f1" inputmode="decimal"></div><div><label>Turions (total bloc)</label><input id="f2" inputmode="decimal"></div></div><label>Nb couronnes (facultatif)</label><input id="f3" inputmode="decimal">`;
+  return sel + `<div class="muted" id="recinfo" style="margin-top:6px"></div><div class="row2"><div><label>CAT 1 – net commercial (kg)</label><input id="f1" inputmode="decimal"></div><div><label>CAT 2 – déchets champs (kg)</label><input id="f2" inputmode="decimal" placeholder="0"></div></div>`;
+}
+function renderTrtRows() {
+  const e = $('#trows'); if (!e) return; const old = {}; $$('#trows input').forEach(i => old[i.dataset.p] = i.value);
+  e.innerHTML = selP.size ? `<label>Surface traitée par parcelle (ha)</label>` + [...selP].sort().map(c => `<div class="row2" style="margin-bottom:6px;align-items:center"><div><b>${c}</b> <span class="muted">/ ${fmt(PB[c].declaree)} ha</span></div><input data-p="${c}" inputmode="decimal" value="${old[c] ?? PB[c].declaree}"></div>`).join('') : '<p class="muted">Choisissez au moins une parcelle.</p>';
+}
+function saveForm() {
+  const d = $('#fd').value, msg = m => $('#fmsg').innerHTML = `<div class="warn">${m}</div>`; saisieDate = d;
+  if (!d) return msg('Date manquante.'); if (d > today()) return msg('Date dans le futur.');
+  const at = Date.now(), base = { id: uid(), d, at };
+  if (sType === 'stade') {
+    if (!selP.size) return msg('Choisissez au moins une parcelle.');
+    [...selP].forEach(p => S.stade.push({ ...base, id: uid(), p, s: $('#f1').value })); toast(`Stade enregistré pour ${selP.size} parcelle(s)`); selP = new Set();
+  } else if (sType === 'trt') {
+    if (!selP.size) return msg('Choisissez au moins une parcelle.');
+    const items = []; for (const i of $$('#trows input')) { const ha = num(i.value), p = i.dataset.p, mx = Math.max(PB[p].declaree, PB[p].carte);
+      if (ha === null || isNaN(ha) || ha <= 0) return msg(`Surface invalide pour ${p}.`); if (ha > mx * 1.01) return msg(`${p} : ${fmt(ha)} ha dépasse la surface de la parcelle (${fmt(mx)} ha).`); items.push({ p, ha }); }
+    S.trt.push({ ...base, type: $('#f1').value, produit: $('#f2').value.trim(), dose: $('#f3').value.trim(), items }); toast(`Traitement enregistré (${fmt(items.reduce((a, i) => a + i.ha, 0))} ha)`); selP = new Set();
+  } else {
+    const p = $('#fp').value; lastP = p;
+    if (sType === 'brix') { const v = num($('#f2').value); if (v === null || isNaN(v) || v < 0 || v > 100) return msg('Valeur de Brix invalide.');
+      if (brix().some(x => x.p === p && x.d === d && x.t === $('#f1').value) && !confirm('Une mesure existe déjà pour cette parcelle, cette date et ce type. Ajouter quand même ?')) return;
+      S.brix.push({ ...base, p, t: $('#f1').value, v }); }
+    else if (sType === 'ty') { const y = num($('#f1').value), t = num($('#f2').value), c = num($('#f3').value);
+      if ([y, t, c].some(x => isNaN(x) || (x !== null && x < 0)) || (y === null && t === null)) return msg('Indiquez les yeux et/ou les turions (nombres positifs).');
+      if (ty().some(x => x.p === p && x.d === d) && !confirm('Des yeux/turions existent déjà pour cette parcelle et cette date. Ajouter quand même ?')) return;
+      S.ty.push({ ...base, p, y, t, c }); }
+    else { const c1 = num($('#f1').value), c2 = num($('#f2').value) ?? 0;
+      if (c1 === null || isNaN(c1) || c1 < 0 || isNaN(c2) || c2 < 0) return msg('CAT 1 invalide (nombre positif, en kg).');
+      if (rec().some(x => x.p === p && x.d === d) && !confirm('Une récolte existe déjà pour cette parcelle et cette date. Ajouter quand même ?')) return;
+      S.rec.push({ ...base, p, camp: camp(d), n: numero(d), c1, c2 }); }
+    toast('Enregistré ✓'); const i = P.findIndex(x => x.code === p); lastP = P[(i + 1) % P.length].code; // passe à la parcelle suivante
+  }
+  save(); viewSaisie();
+}
+function listMine() {
+  const all = [...S.stade.map(x => ['stade', x, `${x.p} · ${STN[x.s]?.[1]}`]), ...S.brix.map(x => ['brix', x, `${x.p} · Brix ${x.t} ${fmt(x.v, 1)}`]),
+    ...S.ty.map(x => ['ty', x, `${x.p} · yeux ${x.y ?? '—'} / turions ${x.t ?? '—'}`]), ...S.rec.map(x => ['rec', x, `${x.p} · CAT1 ${fmt(x.c1, 1)} kg, CAT2 ${fmt(x.c2, 1)} kg`]),
+    ...S.trt.map(x => ['trt', x, `${esc(x.produit || x.type)} · ${x.items.length} parcelle(s), ${fmt(x.items.reduce((a, i) => a + i.ha, 0))} ha`])].sort((a, b) => b[1].at - a[1].at).slice(0, 25);
+  $('#mylist').innerHTML = all.length ? all.map(([k, x, t]) => `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eef;padding:4px 0"><span><b>${x.d}</b> · ${k === 'stade' || k === 'brix' || k === 'ty' || k === 'rec' ? esc(t) : t}</span><button class="del" data-k="${k}" data-i="${x.id}">🗑</button></div>`).join('') : '<p class="muted">Rien de saisi pour le moment.</p>';
+  $$('.del').forEach(b => b.onclick = () => { if (!confirm('Supprimer cette saisie ?')) return; S[b.dataset.k] = S[b.dataset.k].filter(x => x.id !== b.dataset.i); save(); viewSaisie(); });
+}
+
+// ── Suivi ─────────────────────────────────────────────────────────
+let sel = P[0].code;
+function chart(series, ytitle) {
+  const all = series.flatMap(s => s.pts); if (!all.length) return '<p class="muted">Aucune mesure.</p>';
+  const t = d => new Date(d).getTime(); let x0 = Infinity, x1 = -Infinity, y0 = 0, y1 = -Infinity;
+  all.forEach(a => { x0 = Math.min(x0, t(a[0])); x1 = Math.max(x1, t(a[0])); y1 = Math.max(y1, a[1]); }); if (x1 === x0) x1 = x0 + 864e5; if (y1 <= y0) y1 = y0 + 1;
+  const W = 340, H = 170, l = 34, r = 8, tp = 8, b = 22, X = v => l + (v - x0) / (x1 - x0) * (W - l - r), Y = v => H - b - (v - y0) / (y1 - y0) * (H - b - tp);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(ytitle)}">`;
+  for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4; s += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e3e8e3"/><text x="${l - 4}" y="${Y(v) + 3}" font-size="9" text-anchor="end" fill="#667">${fmt(v, y1 > 20 ? 0 : 1)}</text>`; }
+  const dl = ms => new Date(ms).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
+  s += `<text x="${l}" y="${H - 6}" font-size="9" fill="#667">${dl(x0)}</text><text x="${W - r}" y="${H - 6}" font-size="9" text-anchor="end" fill="#667">${dl(x1)}</text>`;
+  series.forEach(se => { const pp = se.pts.map(a => [X(t(a[0])), Y(a[1])]); s += `<polyline fill="none" stroke="${se.c}" stroke-width="1.6" points="${pp.map(q => q.join(',')).join(' ')}"/>` + pp.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="2.2" fill="${se.c}"/>`).join(''); });
+  return s + '</svg><div class="muted">' + series.map(se => `<span style="color:${se.c}">●</span> ${se.n}`).join(' &nbsp; ') + ` · ${esc(ytitle)}</div>`;
+}
+function viewSuivi() {
+  const cc = campagnes(), cur_ = cc[cc.length - 1];
+  let h = `<div class="card"><h3>Toutes les parcelles</h3><div class="tw"><table><tr><th>Parcelle</th><th>Stade</th><th class="n">Brix</th><th class="n">Yeux / turions</th><th class="n">t/ha ${cur_ || ''}</th></tr>` +
+    P.map(p => { const s = lastOf(stades(), p.code), b = lastOf(brix(), p.code, x => x.t === 'racinaire'), y = lastOf(ty(), p.code), r = cur_ ? rendement(p.code, cur_) : null;
+      return `<tr class="p" data-c="${p.code}" ${p.code === sel ? 'style="background:#eaf4ea"' : ''}><td><b>${p.code}</b></td><td>${s ? `<span class="tag" style="background:${STN[s.s][2]}">${STN[s.s][1].slice(0, 14)}</span>` : '—'}</td><td class="n">${b ? fmt(b.v, 1) : '—'}</td><td class="n">${y ? `${y.y ?? '—'} / ${y.t ?? '—'}` : '—'}</td><td class="n">${fmt(r, 2)}</td></tr>`; }).join('') + `</table></div></div>`;
+  const p = PB[sel], bx = brix().filter(x => x.p === sel && x.t === 'racinaire').sort((a, b) => a.d < b.d ? -1 : 1), yy = ty().filter(x => x.p === sel).sort((a, b) => a.d < b.d ? -1 : 1);
+  h += `<div class="card" id="det"><h3>${p.code} ${p.alias ? '(' + p.alias + ')' : ''} · ${p.secteur} · ${fmt(p.declaree)} ha</h3>
+    <b>Brix racinaire</b>${chart([{ n: 'Brix', c: '#2b7a3a', pts: bx.map(x => [x.d, x.v]) }], '°Brix')}
+    <b>Yeux et turions (total bloc)</b>${chart([{ n: 'Yeux', c: '#c0572b', pts: yy.filter(x => x.y != null).map(x => [x.d, x.y]) }, { n: 'Turions', c: '#2c7fb8', pts: yy.filter(x => x.t != null).map(x => [x.d, x.t]) }], 'nombre')}
+    <b>Récoltes par campagne</b><table><tr><th>Campagne</th><th class="n">1ère t/ha</th><th class="n">2ème t/ha</th><th class="n">Net t</th></tr>${cc.map(c => { const kg = rec().filter(r => r.p === sel && r.camp === c).reduce((a, r) => a + r.c1, 0); return `<tr><td>${c}</td><td class="n">${fmt(rendement(sel, c, 1), 2)}</td><td class="n">${fmt(rendement(sel, c, 2), 2)}</td><td class="n">${fmt(kg / 1000, 1)}</td></tr>`; }).join('')}</table>
+    <b>Stades saisis</b><div class="muted">${stades().filter(x => x.p === sel).sort((a, b) => a.d < b.d ? 1 : -1).slice(0, 6).map(x => `${x.d} : ${STN[x.s][1]}`).join('<br>') || 'Aucun'}</div>
+    <b>Traitements</b><div class="muted">${S.trt.filter(t => t.items.some(i => i.p === sel)).sort((a, b) => a.d < b.d ? 1 : -1).slice(0, 8).map(t => `${t.d} : ${esc(t.produit || t.type)} (${fmt(t.items.find(i => i.p === sel).ha)} ha)`).join('<br>') || 'Aucun'}</div></div>`;
+  h += `<div class="card"><h3>Récoltes par campagne (exploitation)</h3><table><tr><th>Campagne</th><th class="n">1ère récolte</th><th class="n">2ème récolte</th><th class="n">Net t</th><th class="n">t/ha</th></tr>` + cc.map(c => { const n = k => rec().filter(r => r.camp === c && r.n === k).reduce((a, r) => a + r.c1, 0) / 1000; return `<tr><td>${c}</td><td class="n">${fmt(n(1), 1)} t</td><td class="n">${fmt(n(2), 1)} t</td><td class="n">${fmt(n(1) + n(2), 1)}</td><td class="n">${fmt((n(1) + n(2)) / TOTAL_HA, 2)}</td></tr>`; }).join('') +
+    `</table><p class="muted">Net = CAT 1. t/ha = sur ${fmt(TOTAL_HA)} ha déclarés. 2ème récolte = récolte à partir de juillet. Une campagne peut être incomplète.</p></div>`;
+  if (HIST.corrections.length || HIST.inversions.length) h += `<div class="card"><h3>Données à vérifier (historique)</h3>${HIST.corrections.length ? `<div class="warn"><b>Corrigées à l'import (virgule probable) :</b><br>${HIST.corrections.map(esc).join('<br>')}</div>` : ''}${HIST.inversions.length ? `<div class="warn"><b>Yeux/turions possiblement inversés entre deux blocs (non modifiés) :</b><br>${HIST.inversions.map(esc).join('<br>')}</div>` : ''}<p class="muted">À confirmer sur les feuilles d'origine. Trois poids négatifs du classeur de récolte (S04 28/04/2023, N04 et K02 30/04/2023) ne sont pas repris.</p></div>`;
+  $('#v-suivi').innerHTML = h; $$('#v-suivi tr.p').forEach(tr => tr.onclick = () => { sel = tr.dataset.c; viewSuivi(); $('#det').scrollIntoView(); });
+}
+
+// ── Météo ─────────────────────────────────────────────────────────
+const CEN = [(bounds.getSouth() + bounds.getNorth()) / 2, (bounds.getWest() + bounds.getEast()) / 2];
+async function fetchMeteo() {
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${CEN[0].toFixed(3)}&longitude=${CEN[1].toFixed(3)}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,et0_fao_evapotranspiration&past_days=7&forecast_days=7&timezone=auto`;
+  const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json();
+  const m = { at: Date.now(), days: j.daily.time.map((d, i) => [d, j.daily.temperature_2m_max[i], j.daily.temperature_2m_min[i], j.daily.precipitation_sum[i], j.daily.et0_fao_evapotranspiration[i]]) };
+  localStorage.setItem(KEY_M, JSON.stringify(m)); return m;
+}
+function viewMeteo(m) {
+  m = m || JSON.parse(localStorage.getItem(KEY_M) || 'null'); const v = $('#v-meteo'), t = today();
+  const past = m ? m.days.filter(d => d[0] < t) : [], sum = i => past.reduce((a, d) => a + (d[i] || 0), 0);
+  v.innerHTML = `<div class="card"><button class="btn" id="mreload" style="width:100%">🔄 Actualiser la météo</button><div id="mmsg" class="muted" style="margin-top:6px">${m ? 'Dernière mise à jour : ' + new Date(m.at).toLocaleString('fr-FR') : 'Pas encore de données : connectez-vous à Internet et appuyez sur Actualiser.'}</div></div>` +
+    (m ? `<div class="card"><h3>7 derniers jours</h3><div class="row2"><div>🌧️ Pluie cumulée<br><b style="font-size:20px">${fmt(sum(3), 1)} mm</b></div><div>💧 ET0 cumulée<br><b style="font-size:20px">${fmt(sum(4), 1)} mm</b></div></div></div>
+    <div class="card"><div class="tw"><table><tr><th>Jour</th><th class="n">Tmax</th><th class="n">Tmin</th><th class="n">Pluie mm</th><th class="n">ET0 mm</th></tr>${m.days.map(d => `<tr ${d[0] === t ? 'style="background:#eaf4ea;font-weight:700"' : ''}><td>${new Date(d[0]).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' })}${d[0] > t ? ' ⏩' : ''}</td><td class="n">${fmt(d[1], 1)}</td><td class="n">${fmt(d[2], 1)}</td><td class="n">${fmt(d[3], 1)}</td><td class="n">${fmt(d[4], 1)}</td></tr>`).join('')}</table></div>
+    <p class="muted">⏩ = prévision. Données de modèle météo (Open-Meteo) pour le centre de l'exploitation, pas une station installée sur la parcelle. ET0 = évapotranspiration de référence calculée par le modèle.</p></div>` : '');
+  $('#mreload').onclick = async () => { $('#mmsg').textContent = 'Chargement…'; try { viewMeteo(await fetchMeteo()); } catch (e) { $('#mmsg').innerHTML = `<div class="warn">Impossible de récupérer la météo (${esc(e.message)}). Vérifiez la connexion Internet.</div>`; } };
+}
+
+// ── Export / sauvegarde ───────────────────────────────────────────
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+function viewExport() {
+  $('#v-export').innerHTML = `<div class="card"><h3>Excel</h3><p class="muted">Un classeur avec : Parcelles, Récoltes, Synthèse récolte (campagnes jusqu'en 2029/2030), Brix, Yeux/turions, Stades, Traitements, Météo.</p><button class="btn" id="xl" style="width:100%">📗 Exporter en Excel</button></div>
+  <div class="card"><h3>Sauvegarde du téléphone</h3><p class="muted">Vos saisies sont gardées dans ce téléphone seulement. Faites une sauvegarde régulièrement (et gardez-la ailleurs : WhatsApp, e-mail, Drive). Si le téléphone est perdu ou le navigateur vidé, les saisies sans sauvegarde sont perdues.</p>
+  <button class="btn sec" id="bk" style="width:100%">💾 Sauvegarder mes saisies (.json)</button><label>Restaurer / fusionner une sauvegarde</label><input type="file" id="rs" accept=".json,application/json"></div>
+  <div class="card"><h3>Image de la carte</h3><p class="muted">Dans l'onglet Carte : choisissez la couche (stade, Brix, rendement, traitement) puis « 📷 Image ».</p></div>
+  <div class="card"><h3>À propos</h3><p class="muted">Historique intégré : Brix, yeux, turions et récoltes issus de vos classeurs (lecture seule, ${HIST.brix.length + HIST.ty.length} mesures et ${HIST.rec.length} jours de récolte). Surfaces : déclarées par l'exploitation. Imagerie satellite Esri (Internet requis, usage interne).</p></div>`;
+  $('#xl').onclick = exportXlsx;
+  $('#bk').onclick = () => { download(new Blob([JSON.stringify({ app: 'asperges360', version: 1, date: new Date().toISOString(), saisies: S })], { type: 'application/json' }), `asperges360_sauvegarde_${today()}.json`); localStorage.setItem(KEY_X, Date.now()); header(); toast('Sauvegarde créée'); };
+  $('#rs').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (j.app !== 'asperges360' || !j.saisies) throw new Error('fichier non reconnu'); let n = 0;
+    for (const k of Object.keys(emptyS())) { const ids = new Set(S[k].map(x => x.id)); (j.saisies[k] || []).forEach(x => { if (x && x.id && !ids.has(x.id)) { S[k].push(x); n++; } }); } save(); toast(`${n} saisie(s) ajoutée(s)`); viewExport(); } catch (err) { toast('Sauvegarde illisible : ' + err.message); } };
+}
+function exportXlsx() {
+  const wb = XLSX.utils.book_new(), add = (name, rows, w) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = (w || rows[0].map(() => 14)).map(x => ({ wch: x })); ws['!freeze'] = { xSplit: 0, ySplit: 1 }; XLSX.utils.book_append_sheet(wb, ws, name); };
+  const sec = c => PB[c]?.secteur || '';
+  add('Lisez-moi', [['ASPERGES 360 – export du ' + today()], ['Variété UC157-F1 · ' + P.length + ' parcelles · ' + fmt(TOTAL_HA) + ' ha déclarés'], ['Source = historique (classeurs d\'origine, lecture seule) ou saisie (faite dans l\'application).'],
+    ['CAT 1 = récolte nette commerciale (kg) ; CAT 2 = déchets champs / déclassé (kg).'], ['2ème récolte = récolte à partir de juillet. Campagne = octobre à septembre.'],
+    ['Valeurs corrigées à l\'import : ' + (HIST.corrections.join(' ; ') || 'aucune')], ['Yeux/turions possiblement inversés (non modifiés) : ' + (HIST.inversions.join(' ; ') || 'aucun')],
+    ['Les mesures de Brix sont racinaires sauf mention (blanc / turion).']], [110]);
+  add('Parcelles', [['Parcelle', 'Alias', 'Secteur', 'Surface déclarée (ha)', 'Surface carte (ha, approx.)']].concat(P.map(p => [p.code, p.alias || '', p.secteur, p.declaree, +p.carte.toFixed(2)])), [10, 10, 9, 20, 24]);
+  const R = rec().sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.p < b.p ? -1 : 1);
+  add('Récoltes', [['Source', 'Campagne', 'N° récolte', 'Date', 'Parcelle', 'Secteur', 'CAT 1 kg', 'CAT 2 kg', 'Brut kg']].concat(R.map(r => [r.src, r.camp, r.n, r.d, r.p, sec(r.p), r.c1, r.c2, r.c1 + r.c2])), [11, 10, 10, 12, 9, 8, 10, 10, 10]);
+  const cs = [...new Set(campagnes().concat(Array.from({ length: 8 }, (_, i) => `${2022 + i}/${2023 + i}`)))].sort(), hd = ['Parcelle', 'Surface ha'];
+  cs.forEach(c => hd.push(c + ' 1ère t/ha', c + ' 2ème t/ha'));
+  add('Synthèse récolte', [hd].concat(P.map(p => { const r = [p.code, p.declaree]; cs.forEach(c => { const a = rendement(p.code, c, 1), b = rendement(p.code, c, 2); r.push(a == null ? '' : +a.toFixed(3), b == null ? '' : +b.toFixed(3)); }); return r; }))
+    .concat([['TOTAL net t', ''].concat(cs.flatMap(c => [1, 2].map(n => { const t = rec().filter(r => r.camp === c && r.n === n).reduce((a, r) => a + r.c1, 0) / 1000; return t ? +t.toFixed(1) : ''; })))]), hd.map(() => 14));
+  add('Brix', [['Source', 'Date', 'Parcelle', 'Secteur', 'Type', '°Brix']].concat(brix().sort((a, b) => a.d < b.d ? -1 : 1).map(x => [x.src, x.d, x.p, sec(x.p), x.t, x.v])), [11, 12, 9, 8, 11, 8]);
+  add('Yeux_Turions', [['Source', 'Date', 'Parcelle', 'Secteur', 'Yeux (total bloc)', 'Turions (total bloc)', 'Nb couronnes']].concat(ty().sort((a, b) => a.d < b.d ? -1 : 1).map(x => [x.src, x.d, x.p, sec(x.p), x.y ?? '', x.t ?? '', x.c ?? ''])), [11, 12, 9, 8, 16, 18, 14]);
+  add('Stades', [['Date', 'Parcelle', 'Secteur', 'Stade']].concat(stades().sort((a, b) => a.d < b.d ? -1 : 1).map(x => [x.d, x.p, sec(x.p), STN[x.s][1]])), [12, 9, 8, 30]);
+  add('Traitements', [['Date', 'Type', 'Produit', 'Dose / remarque', 'Parcelle', 'Secteur', 'Surface traitée (ha)', '% de la parcelle']].concat(S.trt.sort((a, b) => a.d < b.d ? -1 : 1).flatMap(t => t.items.map(i => [t.d, t.type, t.produit, t.dose, i.p, sec(i.p), i.ha, +(i.ha / PB[i.p].declaree * 100).toFixed(0)]))), [12, 24, 20, 20, 9, 8, 18, 16]);
+  const m = JSON.parse(localStorage.getItem(KEY_M) || 'null'); if (m) add('Météo', [['Jour', 'Tmax °C', 'Tmin °C', 'Pluie mm', 'ET0 mm']].concat(m.days), [12, 9, 9, 10, 9]);
+  const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  download(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `asperges360_${today()}.xlsx`); localStorage.setItem(KEY_X, Date.now()); header(); toast('Excel exporté');
+}
+
+fillOpt(); colorize(); header();
+</script>
+</body>
+</html>

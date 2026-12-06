@@ -39,3 +39,9 @@ géométries invalides refusées, historique des limites, exports) – nécessit
 - Pas encore : hors ligne, modules 03 à 15, interface de gestion des utilisateurs.
 
 Documents : `docs/ARCHITECTURE.md`, `docs/INFORMATIONS_A_FOURNIR.md`.
+
+## Version autonome (sans serveur) : `dist/asperges360.html`
+Un seul fichier à ouvrir sur le téléphone : carte, saisie (stade, Brix, yeux/turions, récolte, traitements), suivi,
+météo (Open-Meteo), export Excel, image de la carte, sauvegarde JSON. Historique Brix/yeux/turions/récoltes intégré
+(lecture seule) ; les saisies restent dans le navigateur du téléphone (pas de partage entre appareils).
+Régénérer : `python tools/build_app_locale.py` (lit data/*.kml, data/*.csv, data/*.xlsx).
