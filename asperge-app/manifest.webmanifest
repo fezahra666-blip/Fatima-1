@@ -1,0 +1,15 @@
+{
+  "name": "Asperge — Pilotage cultural",
+  "short_name": "Asperge",
+  "description": "Suivi complet des parcelles d'asperges : saisie, cartes, météo, Brix, rappels.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e2a1f",
+  "theme_color": "#0e2a1f",
+  "lang": "fr",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
