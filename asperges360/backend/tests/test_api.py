@@ -45,7 +45,7 @@ def test_import_kml_apercu_et_commit(client, admin):
     assert p["ignores"]["points"] == 1 and len(p["items"]) == 2
     k01, bioc = p["items"]
     assert k01["action_proposee"] == "associer" and k01["parcelle_code"] == "K01"
-    assert bioc["parcelle_code"] == "S4"                      # alias BIOC 1
+    assert bioc["parcelle_code"] == "S04"                    # alias BIOC 1
     # ~ 0.0010° × 0.0010° ≈ 111 m × 94 m ≈ 1.04 ha
     assert 0.9 < k01["surface_ha"] < 1.2
     items = [{"name": i["name"], "action": "associer", "parcelle_id": i["parcelle_id"], "geometry": i["geometry"]}
@@ -102,3 +102,20 @@ def test_frontend_servi(client):
     r = client.get("/")
     assert r.status_code == 200 and "ASPERGES" in r.text
     assert client.get("/static/app.js").status_code == 200
+
+
+def test_import_fichier_reel_16_parcelles(client, admin):
+    from pathlib import Path
+    data = (Path(__file__).resolve().parents[2] / "data" / "parcelles_asperges.kml").read_bytes()
+    p = client.post("/api/import/kml", files={"file": ("asperges.kml", data, "application/xml")}, headers=admin).json()
+    assert len(p["items"]) == 16 and all(i["action_proposee"] == "associer" for i in p["items"]), [(i["name"], i["action_proposee"]) for i in p["items"] if i["action_proposee"] != "associer"]
+    assert all(i["valide_origine"] for i in p["items"])
+    assert abs(sum(i["surface_ha"] for i in p["items"]) - 98.197) < 0.01
+    items = [{"name": i["name"], "action": "associer", "parcelle_id": i["parcelle_id"], "geometry": i["geometry"]} for i in p["items"]]
+    assert client.post("/api/import/kml/commit", headers=admin,
+                       json={"sha256": p["sha256"], "nom_fichier": "asperges.kml", "items": items}).json()["associees"] == 16
+    fc = client.get("/api/parcelles", headers=admin).json()["features"]
+    noms = {i["name"] for i in p["items"]}
+    reels = [f["properties"] for f in fc if f["properties"]["code"] in noms]
+    assert len(reels) == 16 and all(r["a_geometrie"] for r in reels)
+    assert abs(sum(float(r["surface_calculee_ha"]) for r in reels) - 98.197) < 0.01
