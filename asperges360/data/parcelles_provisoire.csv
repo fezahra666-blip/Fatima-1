@@ -10,8 +10,8 @@ ASP2,M03,,5.84,lu_sur_feuille
 ASP1,L04,BIOC 8,6.6,confirme_par_exploitation
 ASP1,M04,BIOC 7,6.5,confirme_par_exploitation
 ASP1,N04,BIOC 6,6.5,confirme_par_exploitation
-ASP1,O04,BIOC 5,6.5,a_confirmer_ecriture_peu_lisible
-ASP1,P04,BIOC 4,6.5,a_confirmer_ecriture_peu_lisible
-ASP1,Q04,BIOC 3,6.5,a_confirmer_ecriture_peu_lisible
-ASP1,R04,BIOC 2,6.1,a_confirmer_ecriture_peu_lisible
-ASP1,S04,BIOC 1,6.1,a_confirmer_ecriture_peu_lisible
+ASP1,O04,BIOC 5,6.5,confirme_par_exploitation
+ASP1,P04,BIOC 4,6.5,confirme_par_exploitation
+ASP1,Q04,BIOC 3,6.5,confirme_par_exploitation
+ASP1,R04,BIOC 2,6.5,confirme_par_exploitation
+ASP1,S04,BIOC 1,6.5,confirme_par_exploitation
