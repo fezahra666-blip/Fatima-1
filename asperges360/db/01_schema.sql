@@ -42,10 +42,10 @@ CREATE TABLE parametre (               -- paramètres modifiables (ex. profondeu
 
 CREATE TABLE campagne (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  code text NOT NULL UNIQUE,            -- ex. '2026' ou '2026-2027' : au choix de l'exploitation
-  date_debut date NOT NULL,
-  date_fin date NOT NULL,
-  CHECK (date_fin > date_debut)
+  code text NOT NULL UNIQUE,            -- ex. '2025/2026' : se trie chronologiquement
+  date_debut date,                      -- optionnelles : à renseigner par l'exploitation (non déduites des récoltes)
+  date_fin date,
+  CHECK (date_debut IS NULL OR date_fin IS NULL OR date_fin > date_debut)
 );
 
 CREATE TABLE variete (
@@ -99,7 +99,7 @@ CREATE TABLE import_ligne_brute (      -- ligne source conservée telle quelle
   lot_id uuid NOT NULL REFERENCES import_lot(id) ON DELETE CASCADE,
   feuille text, num_ligne int NOT NULL,
   contenu jsonb NOT NULL,
-  statut text NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente','insere','doublon','conflit','erreur')),
+  statut text NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente','insere','doublon','conflit','erreur','ignore')),
   erreur text, cible_table text, cible_id uuid
 );
 
@@ -272,7 +272,11 @@ CREATE TABLE recolte_jour (
   date_recolte date NOT NULL,
   poids_kg numeric(12,2) NOT NULL CHECK (poids_kg >= 0),
   longueur_moy_cm numeric, poids_moyen_turion_g numeric,
-  qualite_commerciale text, poids_declasse_kg numeric CHECK (poids_declasse_kg >= 0),
+  qualite_commerciale text,
+  poids_declasse_kg numeric CHECK (poids_declasse_kg >= 0),   -- CAT2 / déchets champs ; poids_kg = CAT1 (net)
+  surface_saisie_ha numeric,                                   -- surface telle que saisie à la source (information)
+  commentaire text,
+  lot_import_id uuid REFERENCES import_lot(id),
   empreinte text, UNIQUE (recolte_id, date_recolte)
 );
 CREATE TABLE recolte_jour_calibre (
@@ -695,7 +699,8 @@ CREATE VIEW v_rendement_recolte AS
 SELECT r.id AS recolte_id, r.parcelle_id, r.campagne_id, r.numero,
        min(j.date_recolte) AS premiere_date, max(j.date_recolte) AS derniere_date,
        count(j.*) AS nb_jours_recolte,
-       sum(j.poids_kg)/1000.0 AS production_t,
+       sum(j.poids_kg)/1000.0 AS production_t,                       -- CAT1 (net commercial)
+       (sum(j.poids_kg) + COALESCE(sum(j.poids_declasse_kg),0))/1000.0 AS production_brute_t,
        sum(j.poids_kg)/1000.0 / NULLIF(s.surface_ha,0) AS rendement_t_ha,
        sum(j.poids_declasse_kg)/NULLIF(sum(j.poids_kg),0)*100 AS taux_declassement_pct
 FROM recolte r
@@ -751,21 +756,21 @@ WHERE i.supprime_le IS NULL;
 -- Comparaison récolte unique vs double : production de la campagne suivante, par parcelle
 CREATE VIEW v_impact_deuxieme_recolte AS
 WITH prod AS (
-  SELECT r.parcelle_id, c.id AS campagne_id, c.date_debut,
+  SELECT r.parcelle_id, c.id AS campagne_id, c.code AS campagne_code,
          bool_or(r.numero=2 AND v.production_t > 0) AS a_eu_deuxieme_recolte,
          sum(v.production_t) FILTER (WHERE r.numero=1) AS prod_r1_t,
          sum(v.production_t) FILTER (WHERE r.numero=2) AS prod_r2_t
   FROM recolte r JOIN campagne c ON c.id=r.campagne_id
   JOIN v_rendement_recolte v ON v.recolte_id=r.id
-  GROUP BY r.parcelle_id, c.id, c.date_debut
+  GROUP BY r.parcelle_id, c.id, c.code
 )
 SELECT p.parcelle_id, p.campagne_id, p.a_eu_deuxieme_recolte, p.prod_r2_t,
        n.campagne_id AS campagne_suivante_id,
        n.prod_r1_t AS prod_r1_suivante_t,
        n.prod_r1_t / NULLIF(s.surface_ha,0) AS rendement_r1_suivante_t_ha
 FROM prod p
-LEFT JOIN LATERAL (SELECT * FROM prod q WHERE q.parcelle_id=p.parcelle_id AND q.date_debut>p.date_debut
-                   ORDER BY q.date_debut LIMIT 1) n ON true
+LEFT JOIN LATERAL (SELECT * FROM prod q WHERE q.parcelle_id=p.parcelle_id AND q.campagne_code>p.campagne_code
+                   ORDER BY q.campagne_code LIMIT 1) n ON true
 JOIN v_parcelle_surface s ON s.parcelle_id=p.parcelle_id;
 
 -- Laboratoire : résultat comparé aux références fournies (jamais de seuil implicite)

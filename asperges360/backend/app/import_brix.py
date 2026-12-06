@@ -7,6 +7,7 @@ import hashlib
 import io
 import re
 import unicodedata
+from collections import defaultdict
 from datetime import date, datetime
 
 import openpyxl
@@ -239,4 +240,15 @@ def plan(rows, ranges, parcels, ex_brix, ex_ty, brix_type):
         statut_lignes[r["ligne"]] = row_status if len(ops) > n_before else "doublon"
     rep["dates"] = {"min": min(dates).isoformat() if dates else None, "max": max(dates).isoformat() if dates else None,
                     "nombre": len(dates)}
+    # Paires « en miroir » : deux blocs d'une même date dont yeux et turions sont exactement inversés
+    # (signalé seulement : impossible de savoir quelle assignation est la bonne sans la source)
+    par_date = defaultdict(list)
+    for o in ops:
+        if o["kind"] == "turions_yeux" and o["statut"] == "inserer" and o["vals"][0] is not None and o["vals"][1] is not None \
+                and o["vals"][0] != o["vals"][1]:
+            par_date[o["date"]].append(o)
+    rep["inversions_probables"] = [
+        {"date": d.isoformat(), "blocs": [a["code"], b["code"]], "a": list(a["vals"][:2]), "b": list(b["vals"][:2])}
+        for d, lst in sorted(par_date.items()) for i, a in enumerate(lst) for b in lst[i + 1:]
+        if a["vals"][0] == b["vals"][1] and a["vals"][1] == b["vals"][0]]
     return ops, rep, statut_lignes

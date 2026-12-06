@@ -13,6 +13,7 @@ from psycopg import errors as pgerr
 from pydantic import BaseModel, Field
 
 from . import import_brix as ib
+from . import import_recolte as ir
 from . import kml as kmlmod
 from .db import tx
 from .security import EDITORS, authenticate, current_user, make_token, require_role
@@ -448,3 +449,96 @@ async def import_brix_xlsx(file: UploadFile = File(...), brix_type: str = Form("
         raise HTTPException(422, "Type de Brix invalide")
     data = await file.read()
     return await run_in_threadpool(_run_brix_import, data, file.filename or "import.xlsx", brix_type, commit, u)
+
+
+# ───────── Import Excel : suivi de récolte ─────────
+def _run_recolte_import(data: bytes, filename: str, commit: bool, user):
+    try:
+        rows, meta = ir.read_workbook(data)
+    except ib.ImportError_ as e:
+        raise HTTPException(422, str(e))
+    sha = hashlib.sha256(data).hexdigest()
+    with tx(user["id"] if commit else None) as c:
+        parcels = c.execute("SELECT id, code, nom, COALESCE(surface_declaree_ha, surface_calculee_ha) AS surface_ref "
+                            "FROM parcelle WHERE supprime_le IS NULL").fetchall()
+        existing = {}
+        for r in c.execute("SELECT r.parcelle_id, c.code AS camp, r.numero, j.date_recolte, j.poids_kg, j.poids_declasse_kg "
+                           "FROM recolte_jour j JOIN recolte r ON r.id=j.recolte_id JOIN campagne c ON c.id=r.campagne_id "
+                           "WHERE j.supprime_le IS NULL"):
+            existing.setdefault((r["parcelle_id"], r["camp"], r["numero"], r["date_recolte"]), []).append(
+                tuple(None if v is None else float(v) for v in (r["poids_kg"], r["poids_declasse_kg"])))
+        camps = {r["code"] for r in c.execute("SELECT code FROM campagne")}
+        ops, rep, statuts = ir.plan(rows, parcels, existing, camps, ir.load_corrections())
+        deja = c.execute("SELECT importe_le FROM import_lot WHERE sha256=%s", (sha,)).fetchone()
+        rep.update({"sha256": sha, "nom_fichier": filename, "deja_importe_le": deja["importe_le"] if deja else None, "importe": False})
+        if not commit:
+            return rep
+        if deja:
+            raise HTTPException(409, "Ce fichier a déjà été importé")
+        lot = c.execute("INSERT INTO import_lot(type_source,nom_fichier,sha256,cible,mapping,statut,nb_lignes,importe_par) "
+                        "VALUES ('xlsx',%s,%s,'recolte_jour',%s::jsonb,'importe',%s,%s) RETURNING id",
+                        (filename, sha, json.dumps({"colonnes": meta["colonnes"]}), len(rows), user["id"])).fetchone()["id"]
+        for code in rep["campagnes_a_creer"]:
+            c.execute("INSERT INTO campagne(code) VALUES (%s) ON CONFLICT (code) DO NOTHING", (code,))
+        camp_id = {r["code"]: r["id"] for r in c.execute("SELECT id, code FROM campagne")}
+        rid = {}
+        for o in ops:
+            k = (o["parcelle_id"], o["campagne"], o["numero"])
+            if k not in rid:
+                rid[k] = c.execute("INSERT INTO recolte(parcelle_id,campagne_id,numero) VALUES (%s,%s,%s) "
+                                   "ON CONFLICT (parcelle_id,campagne_id,numero) DO UPDATE SET numero=EXCLUDED.numero RETURNING id",
+                                   (o["parcelle_id"], camp_id[o["campagne"]], o["numero"])).fetchone()["id"]
+        jours = [(rid[(o["parcelle_id"], o["campagne"], o["numero"])], o["date"], o["cat1"], o["cat2"], o["surface_saisie"],
+                  o["commentaire"], lot, o["empreinte"]) for o in ops if o["statut"] == "inserer"]
+        conflits = [(lot, json.dumps({"parcelle": o["code"], "date": o["date"].isoformat(), "campagne": o["campagne"], "valeurs": o["existant"]}),
+                     json.dumps({"parcelle": o["code"], "date": o["date"].isoformat(), "campagne": o["campagne"], "valeurs": [o["cat1"], o["cat2"]]}))
+                    for o in ops if o["statut"] == "conflit"]
+        with c.cursor() as cur:
+            cur.executemany("INSERT INTO recolte_jour(recolte_id,date_recolte,poids_kg,poids_declasse_kg,surface_saisie_ha,commentaire,"
+                            "lot_import_id,empreinte) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING", jours)
+            cur.executemany("INSERT INTO import_conflit(lot_id,cible_table,valeur_existante,valeur_importee) "
+                            "VALUES (%s,'recolte_jour',%s::jsonb,%s::jsonb)", conflits)
+            raw = [(lot, "Base", r["ligne"], json.dumps({k: (v.isoformat() if hasattr(v, "isoformat") else v)
+                                                         for k, v in r.items() if k != "ligne"}),
+                    statuts.get(r["ligne"], "erreur")) for r in rows]
+            cur.executemany("INSERT INTO import_ligne_brute(lot_id,feuille,num_ligne,contenu,statut) "
+                            "VALUES (%s,%s,%s,%s::jsonb,%s)", raw)
+        c.execute("UPDATE import_lot SET nb_inserees=%s, nb_conflits=%s, nb_erreurs=%s, rapport=%s::jsonb WHERE id=%s",
+                  (len(jours), len(conflits), len(rep["lignes_invalides"]), json.dumps(rep, default=str), lot))
+        rep["importe"] = True
+        rep["lignes_inserees"] = len(jours)
+    return rep
+
+
+@router.post("/import/recolte-xlsx")
+async def import_recolte_xlsx(file: UploadFile = File(...), commit: bool = Form(False), u=Depends(require_role(*EDITORS))):
+    data = await file.read()
+    return await run_in_threadpool(_run_recolte_import, data, file.filename or "recolte.xlsx", commit, u)
+
+
+# ───────── Synthèse des récoltes ─────────
+@router.get("/recoltes/synthese")
+def recoltes_synthese(campagne: Optional[str] = None, u=Depends(current_user)):
+    with tx() as c:
+        camps = c.execute(
+            "SELECT c.code AS campagne, v.numero, count(DISTINCT v.parcelle_id) AS nb_parcelles, "
+            "sum(v.production_t) AS production_t, sum(v.production_brute_t) AS production_brute_t, sum(s.surface_ha) AS surface_ha, "
+            "sum(v.production_t)/NULLIF(sum(s.surface_ha),0) AS rendement_t_ha, min(v.premiere_date) AS premiere, "
+            "max(v.derniere_date) AS derniere, d.nb_jours "
+            "FROM v_rendement_recolte v JOIN campagne c ON c.id=v.campagne_id JOIN v_parcelle_surface s ON s.parcelle_id=v.parcelle_id "
+            "JOIN (SELECT r.campagne_id, r.numero, count(DISTINCT j.date_recolte) AS nb_jours FROM recolte_jour j "
+            "      JOIN recolte r ON r.id=j.recolte_id WHERE j.supprime_le IS NULL GROUP BY 1, 2) d "
+            "  ON d.campagne_id=v.campagne_id AND d.numero=v.numero "
+            "GROUP BY c.code, v.numero, d.nb_jours ORDER BY c.code, v.numero").fetchall()
+        matrice = c.execute(
+            "SELECT p.code AS parcelle, p.secteur, c.code AS campagne, v.numero, v.production_t, v.rendement_t_ha "
+            "FROM v_rendement_recolte v JOIN parcelle p ON p.id=v.parcelle_id JOIN campagne c ON c.id=v.campagne_id "
+            "ORDER BY p.secteur, p.code, c.code, v.numero").fetchall()
+        hebdo = []
+        if campagne:
+            hebdo = c.execute(
+                "SELECT date_trunc('week', j.date_recolte)::date AS semaine, r.numero, sum(j.poids_kg) AS net_kg, "
+                "sum(j.poids_declasse_kg) AS cat2_kg FROM recolte_jour j JOIN recolte r ON r.id=j.recolte_id "
+                "JOIN campagne c ON c.id=r.campagne_id WHERE c.code=%s AND j.supprime_le IS NULL AND r.supprime_le IS NULL "
+                "GROUP BY 1, 2 ORDER BY 1, 2", (campagne,)).fetchall()
+    return {"campagnes": camps, "matrice": matrice, "hebdo": hebdo}

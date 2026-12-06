@@ -60,7 +60,7 @@ async function boot() {
 }
 
 // ───────── Routage ─────────
-const VIEWS = { dashboard: viewDashboard, parcelles: viewParcelles, import: viewImport };
+const VIEWS = { dashboard: viewDashboard, parcelles: viewParcelles, recoltes: viewRecoltes, import: viewImport };
 window.addEventListener('hashchange', route);
 function route() {
   if (!user) return;
@@ -252,6 +252,39 @@ function startEdit(f) {
 }
 function stopEdit() { if (editing) { try { editing.poly.editing.disable(); } catch (_) { /* ignore */ } editing = null; } const b = $('#editBar'); if (b) b.remove(); }
 
+// ───────── Récoltes ─────────
+async function viewRecoltes() {
+  const first = await api('/recoltes/synthese');
+  if (!first.campagnes.length) { $('#main').innerHTML = '<h2>Récoltes</h2><div class="alert">Aucune récolte enregistrée. Importez le classeur de suivi de récolte (menu Imports).</div>'; return; }
+  const codes = [...new Set(first.campagnes.map(c => c.campagne))];
+  let camp = codes[codes.length - 1];
+  async function draw() {
+    const d = await api('/recoltes/synthese?campagne=' + encodeURIComponent(camp));
+    const cs = d.campagnes.filter(c => c.campagne === camp);
+    const tot = cs.reduce((a, c) => a + Number(c.production_t), 0), brut = cs.reduce((a, c) => a + Number(c.production_brute_t), 0);
+    const maxw = Math.max(1, ...d.hebdo.map(h => Number(h.net_kg)));
+    const campsAll = codes, cell = (p, c, n) => { const m = d.matrice.find(x => x.parcelle === p && x.campagne === c && x.numero === n); return m ? fmt(m.rendement_t_ha, 2) : '—'; };
+    const parcs = [...new Map(d.matrice.map(m => [m.parcelle, m.secteur])).entries()];
+    $('#main').innerHTML = `<h2>Récoltes</h2>
+      <label style="max-width:240px">Campagne<select id="campSel">${codes.map(c => `<option ${c === camp ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <div class="grid kpis" style="margin-top:12px">
+        <div class="card kpi"><div class="l">Production nette (CAT 1)</div><div class="v">${fmt(tot, 1)} t</div></div>
+        <div class="card kpi"><div class="l">Production brute (CAT 1 + 2)</div><div class="v">${fmt(brut, 1)} t</div></div>
+        ${cs.map(c => `<div class="card kpi"><div class="l">${c.numero === 1 ? '1ère' : '2ème'} récolte · rendement net</div><div class="v">${fmt(c.rendement_t_ha, 2)} t/ha</div><div class="muted" style="font-size:12px">${fmt(c.production_t, 1)} t · ${c.nb_jours} jours · ${esc(c.premiere)} → ${esc(c.derniere)}</div></div>`).join('')}
+      </div>
+      <div class="card" style="margin-top:12px"><h3>Production nette par semaine (t)</h3><div class="bars">
+        ${d.hebdo.map(h => `<div class="row"><span>${esc(h.semaine.slice(5))}${h.numero === 2 ? ' ²' : ''}</span><span><div class="bar" style="width:${Number(h.net_kg) / maxw * 100}%"></div></span><span class="muted">${fmt(Number(h.net_kg) / 1000, 1)}</span></div>`).join('')}
+        <p class="muted" style="font-size:12px">Semaines (début lundi). ² = deuxième récolte.</p></div></div>
+      <div class="card" style="margin-top:12px"><h3>Rendement net par parcelle (t/ha)</h3><div class="tablewrap"><table>
+        <tr><th>Parcelle</th>${campsAll.map(c => `<th class="n">${esc(c)}<br>1ère</th>`).join('')}${campsAll.map(c => `<th class="n">${esc(c)}<br>2ème</th>`).join('')}</tr>
+        ${parcs.map(([p, s]) => `<tr><td><b>${esc(p)}</b> <span class="muted">${esc(s || '')}</span></td>${campsAll.map(c => `<td class="n">${cell(p, c, 1)}</td>`).join('')}${campsAll.map(c => `<td class="n">${cell(p, c, 2)}</td>`).join('')}</tr>`).join('')}
+      </table></div>
+      <p class="muted" style="font-size:12px">Rendement = CAT 1 ÷ surface de référence de la parcelle. 2ème récolte = récolte à partir de juillet (règle du classeur d'origine).</p></div>`;
+    $('#campSel').onchange = e => { camp = e.target.value; draw(); };
+  }
+  await draw();
+}
+
 // ───────── Import KML / KMZ ─────────
 async function viewImport() {
   const fc = await api('/parcelles');
@@ -271,7 +304,18 @@ async function viewImport() {
           <option value="turion">Brix des turions</option></select></label>
       <input type="file" id="xlsFile" accept=".xlsx" ${canEdit() ? '' : 'disabled'}></div>
     <p class="muted">Aperçu d'abord : rien n'est enregistré avant votre validation. Une mesure déjà en base n'est jamais écrasée (doublon ignoré, différence consignée en conflit).</p>
-    <div id="xlsPreview"></div>`;
+    <div id="xlsPreview"></div>
+    <h2 style="margin-top:28px">Import Excel – suivi de récolte</h2>
+    <div class="drop"><p>Classeur avec une feuille « Base » (campagne, date, parcelle, CAT 1, CAT 2).</p>
+      <input type="file" id="recFile" accept=".xlsx" ${canEdit() ? '' : 'disabled'}></div>
+    <p class="muted">CAT 1 = récolte nette commerciale ; CAT 2 = déchets champs / déclassé (kg). Aperçu d'abord, aucun écrasement.</p>
+    <div id="recPreview"></div>`;
+  $('#recFile').onchange = async () => {
+    const file = $('#recFile').files[0]; if (!file) return;
+    $('#recPreview').innerHTML = '<p class="muted">Analyse du classeur…</p>';
+    try { renderRecolteReport(await postRecolte(file, false), file); }
+    catch (err) { $('#recPreview').innerHTML = `<div class="alert">${esc(err.message)}</div>`; }
+  };
   $('#brixType').onchange = () => { if ($('#xlsFile').files[0]) $('#xlsFile').onchange(); };
   $('#xlsFile').onchange = async () => {
     const file = $('#xlsFile').files[0]; if (!file) return;
@@ -293,6 +337,37 @@ function postBrix(file, commit) {
   const fd = new FormData(); fd.append('file', file); fd.append('commit', commit ? 'true' : 'false');
   fd.append('brix_type', $('#brixType').value);
   return api('/import/brix-xlsx', { method: 'POST', body: fd });
+}
+
+function postRecolte(file, commit) {
+  const fd = new FormData(); fd.append('file', file); fd.append('commit', commit ? 'true' : 'false');
+  return api('/import/recolte-xlsx', { method: 'POST', body: fd });
+}
+
+function renderRecolteReport(r, file) {
+  const o = r.operations, camps = Object.entries(r.par_campagne);
+  $('#recPreview').innerHTML = `
+    ${r.deja_importe_le ? '<div class="alert">⚠️ Ce fichier a déjà été importé : il ne peut pas l\'être une seconde fois.</div>' : ''}
+    <div class="grid kpis">
+      <div class="card kpi"><div class="l">Lignes lues</div><div class="v">${r.lignes_lues}</div></div>
+      <div class="card kpi"><div class="l">Période</div><div class="v" style="font-size:16px">${esc(r.dates.min)} → ${esc(r.dates.max)}</div></div>
+      <div class="card kpi"><div class="l">Jours de récolte</div><div class="v">${o.inserer}</div></div>
+      <div class="card kpi"><div class="l">Sans récolte (ignorées)</div><div class="v">${r.lignes_sans_recolte}</div></div>
+    </div>
+    <div class="card"><h3>Par campagne</h3><div class="tablewrap"><table>
+      <tr><th>Campagne</th><th class="n">Jours-parcelles</th><th class="n">CAT 1 (t)</th><th class="n">CAT 2 (t)</th><th>Du</th><th>Au</th></tr>
+      ${camps.map(([k, c]) => `<tr><td>${esc(k)}${r.campagnes_a_creer.includes(k) ? ' <span class="badge">nouvelle</span>' : ''}</td><td class="n">${c.lignes}</td><td class="n">${fmt(c.cat1_kg / 1000, 1)}</td><td class="n">${fmt(c.cat2_kg / 1000, 1)}</td><td>${esc(c.premiere)}</td><td>${esc(c.derniere)}</td></tr>`).join('')}
+    </table></div></div>
+    ${r.corrections_appliquees.length ? `<div class="alert">✏️ ${r.corrections_appliquees.length} valeur(s) corrigée(s) à l'import (original conservé et noté) :<br>${r.corrections_appliquees.map(c => esc(`${c.parcelle} ${c.date} : ${c.champ.toUpperCase()} ${c.original} → ${c.corrige} kg — ${c.raison}`)).join('<br>')}</div>` : ''}
+    ${r.lignes_invalides.length ? `<div class="alert">⚠️ ${r.lignes_invalides.length} ligne(s) non importée(s) :<br>${r.lignes_invalides.slice(0, 6).map(x => esc(`ligne ${x.ligne} (${x.parcelle} ${x.date}) : ${x.raison}`)).join('<br>')}</div>` : ''}
+    ${Object.keys(r.ecarts_surface).length ? `<div class="alert">ℹ️ La « surface saisie » du classeur diffère de la surface de référence pour ${Object.values(r.ecarts_surface).reduce((a, b) => a + b, 0)} ligne(s) (${esc(Object.keys(r.ecarts_surface).join(', '))}). Elle n'est <b>pas</b> utilisée : les rendements se calculent sur la surface de référence de la parcelle.</div>` : ''}
+    ${o.conflit ? `<div class="alert">⚠️ ${o.conflit} conflit(s) : la valeur existante est gardée.</div>` : ''}
+    <div class="actions"><button class="btn primary" id="recCommit" ${o.inserer && !r.deja_importe_le && canEdit() ? '' : 'disabled'}>Importer ${o.inserer} jour(s) de récolte</button></div>`;
+  $('#recCommit').onclick = async () => {
+    $('#recCommit').disabled = true;
+    try { const d = await postRecolte(file, true); toast(`Import terminé : ${d.lignes_inserees} jour(s) de récolte`); renderRecolteReport({ ...d, deja_importe_le: true }, file); }
+    catch (err) { toast(err.message, true); $('#recCommit').disabled = false; }
+  };
 }
 
 function renderBrixReport(r, file) {
@@ -318,6 +393,7 @@ function renderBrixReport(r, file) {
     ${plage ? `<div class="alert">ℹ️ Valeurs hors des plages plausibles du classeur : ${esc(plage)}. Elles sont <b>conservées</b> et marquées « hors plage » (à vérifier) ; rien n'est supprimé.</div>` : ''}
     ${r.couronnes_supposees ? `<div class="alert">ℹ️ ${r.couronnes_supposees} ligne(s) dont le nombre de couronnes était « supposé » dans le classeur : ce nombre n'est pas importé (laissé vide).</div>` : ''}
     ${r.valeurs_non_entieres.length ? `<div class="alert">ℹ️ Valeurs décimales inhabituelles pour des yeux/turions (conservées telles quelles, à vérifier) : ${esc(r.valeurs_non_entieres.slice(0, 7).map(x => x.bloc + ' ' + x.date + ' ' + x.champ + '=' + x.valeur).join(' ; '))}</div>` : ''}
+    ${(r.inversions_probables || []).length ? `<div class="alert">⚠️ ${r.inversions_probables.length} paire(s) de blocs avec yeux et turions inversés l'un par rapport à l'autre (à vérifier sur la source ; <b>non modifiées</b>) : ${esc(r.inversions_probables.map(x => x.date + ' ' + x.blocs.join('/')).join(' ; '))}</div>` : ''}
     ${r.exemples_conflits.length ? `<div class="alert">⚠️ ${o.brix.conflit + o.brix_blanc.conflit + o.turions_yeux.conflit} conflit(s) : la valeur existante est gardée, la valeur du fichier est consignée.</div>` : ''}
     <div class="actions"><button class="btn primary" id="xlsCommit" ${nInserer && !r.deja_importe_le && canEdit() ? '' : 'disabled'}>Importer ${nInserer} mesure(s)</button></div>`;
   $('#xlsCommit').onclick = async () => {

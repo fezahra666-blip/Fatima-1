@@ -203,9 +203,86 @@ def test_import_excel_fichier_reel(client, admin):
     assert r["operations"]["brix"]["inserer"] == 2269 and r["operations"]["brix_blanc"]["inserer"] == 432
     assert r["operations"]["turions_yeux"]["inserer"] == 2336 or r["operations"]["turions_yeux"]["inserer"] > 2200
     assert r["couronnes_supposees"] == 233 and r["hors_plage"]["brix"] == 34
+    assert [(x["date"], x["blocs"]) for x in r["inversions_probables"]] == [("2021-09-01", ["L04", "N04"]), ("2021-09-01", ["M04", "O04"]), ("2021-11-15", ["M04", "N04"]), ("2022-01-01", ["M04", "N04"]), ("2023-07-15", ["S04", "M03"])]
     rc = _post_xlsx(client, admin, f.read_bytes(), commit=True, brix_type="a_preciser").json()
     assert rc["importe"]
     from app.db import tx
     with tx() as c:
         assert c.execute("SELECT count(*) n FROM releve_brix WHERE type='a_preciser'").fetchone()["n"] >= 2269
         assert c.execute("SELECT count(*) n FROM releve_brix WHERE hors_plage").fetchone()["n"] >= 34
+
+
+# ───────── Import Excel : récolte ─────────
+def _xlsx_recolte(rows):
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Base"
+    ws.append(["Campagne", "Sem", "Date", "Variété", "Parcours", "Parcelle", "Surface saisie (ha)", "Récolte CAT 1 (kg)",
+               "Récolte CAT2 / Déchets champs (kg)", "Récolte"])
+    for r in rows:
+        ws.append(r)
+    buf = io.BytesIO(); wb.save(buf)
+    return buf.getvalue()
+
+
+def _post_rec(client, admin, data, commit=False):
+    return client.post("/api/import/recolte-xlsx", headers=admin, data={"commit": str(commit).lower()},
+                       files={"file": ("r.xlsx", data, "application/octet-stream")})
+
+
+def test_import_recolte_synthetique(client, admin):
+    from datetime import datetime
+    d1, d2 = datetime(2040, 3, 10), datetime(2040, 8, 5)
+    rows = [
+        ["2039/2040", 10, d1, "UC157-F1", "ASP 2", "K01", 6.3, 100.0, 20.0, "1ère récolte"],
+        ["2039/2040", 10, d1, "UC157-F1", "ASP 1", "S04", 6.5, 200.0, None, "1ère récolte"],
+        ["2039/2040", 10, d1, "UC157-F1", "ASP 2", "K02", 3.7, None, None, "1ère récolte"],      # jour sans récolte
+        ["2039/2040", 10, d1, "UC157-F1", "ASP 2", "L01", 5.1, -50.0, 300.0, "1ère récolte"],     # négatif : rejeté
+        ["2039/2040", 10, d1, "UC157-F1", "ASP 2", "ZZ9", 5.1, 10.0, 0.0, "1ère récolte"],        # parcelle inconnue
+        ["2039/2040", 32, d2, "UC157-F1", "ASP 2", "K01", 6.3, 50.0, 5.0, "2ème récolte"],
+        ["2039/2040", 11, datetime(2040, 3, 11), "UC157-F1", "ASP 1", "Q04", 6.5, 9019.0, 27.16, "1ère récolte"],  # correction listée (date différente : non appliquée)
+    ]
+    data = _xlsx_recolte(rows)
+    r = _post_rec(client, admin, data).json()
+    assert r["lignes_lues"] == 7 and r["lignes_sans_recolte"] == 1 and len(r["lignes_invalides"]) == 2
+    assert r["operations"]["inserer"] == 4 and r["campagnes_a_creer"] == ["2039/2040"]
+    assert r["par_campagne"]["2039/2040"]["cat1_kg"] == 9369.0
+    r = _post_rec(client, admin, data, commit=True).json()
+    assert r["importe"] and r["lignes_inserees"] == 4
+    s = client.get("/api/recoltes/synthese?campagne=2039/2040", headers=admin).json()
+    c1 = next(x for x in s["campagnes"] if x["campagne"] == "2039/2040" and x["numero"] == 1)
+    assert abs(float(c1["production_t"]) - 9.319) < 1e-6 and c1["nb_jours"] == 2
+    assert any(h["numero"] == 2 for h in s["hebdo"])
+    assert _post_rec(client, admin, data, commit=True).status_code == 409
+    # même jour, poids différent → conflit, ancien conservé
+    rows2 = [["2039/2040", 10, d1, "UC157-F1", "ASP 2", "K01", 6.3, 111.0, 20.0, "1ère récolte"]]
+    r2 = _post_rec(client, admin, _xlsx_recolte(rows2), commit=True).json()
+    assert r2["operations"] == {"inserer": 0, "doublon": 0, "conflit": 1}
+    from app.db import tx
+    with tx() as c:
+        assert float(c.execute("SELECT poids_kg FROM recolte_jour j JOIN recolte r ON r.id=j.recolte_id JOIN parcelle p ON p.id=r.parcelle_id "
+                               "JOIN campagne ca ON ca.id=r.campagne_id WHERE p.code='K01' AND ca.code='2039/2040' AND r.numero=1").fetchone()["poids_kg"]) == 100.0
+
+
+def test_import_recolte_fichier_reel(client, admin):
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[2] / "data" / "ZF_AC_SUIVI_RECOLTE_ASPERGE_2026_PRO.xlsx"
+    if not f.exists():
+        import pytest
+        pytest.skip("fichier réel absent")
+    r = _post_rec(client, admin, f.read_bytes()).json()
+    assert r["lignes_lues"] == 5114 and r["lignes_sans_recolte"] == 314 and not r["blocs_inconnus"]
+    assert len(r["lignes_invalides"]) == 3 and all("négatif" in x["raison"] for x in r["lignes_invalides"])
+    assert r["operations"] == {"inserer": 4797, "doublon": 0, "conflit": 0}
+    assert len(r["corrections_appliquees"]) == 2 and not r["corrections_non_appliquees"]
+    assert r["campagnes_a_creer"] == ["2022/2023", "2023/2024", "2024/2025", "2025/2026"]
+    assert abs(r["par_campagne"]["2025/2026"]["cat1_kg"] - 868745.3) < 0.5
+    assert abs(r["par_campagne"]["2022/2023"]["cat1_kg"] - 744480.14) < 0.5
+    assert r["numero_different_regle_juillet"] == 0
+    rc = _post_rec(client, admin, f.read_bytes(), commit=True).json()
+    assert rc["importe"] and rc["lignes_inserees"] == 4797
+    s = client.get("/api/recoltes/synthese", headers=admin).json()
+    c = {(x["campagne"], x["numero"]): x for x in s["campagnes"]}
+    assert abs(float(c[("2025/2026", 2)]["production_t"]) - 271.0748) < 0.01
+    assert any(x["parcelle"] == "S04" for x in s["matrice"])
