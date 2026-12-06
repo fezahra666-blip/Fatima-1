@@ -33,7 +33,7 @@ def test_seed_et_surfaces(client, admin):
     assert len(fc["features"]) == 16
     c = client.get("/api/controle-surfaces", headers=admin).json()
     assert c["nb_parcelles"] == 16 and c["avec_geometrie"] == 0
-    assert abs(float(c["somme_declaree_ha"]) - (43.66 + 6.6 + 6.1 + 4 * 6.5 + 6.1 + 6.1)) < 1e-6
+    assert abs(float(c["somme_declaree_ha"]) - (43.66 + 6.6 + 6.5 + 4 * 6.5 + 6.1 + 6.1)) < 1e-6
     seed_parcelles(Path(__file__).resolve().parents[2] / "data" / "parcelles_provisoire.csv")  # idempotent
     assert len(client.get("/api/parcelles", headers=admin).json()["features"]) == 16
 

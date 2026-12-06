@@ -35,7 +35,7 @@ géométries invalides refusées, historique des limites, exports) – nécessit
   vérifier les conditions d'utilisation ou utiliser Sentinel Hub / un fournisseur sous licence. Ce ne sont pas les indices du module Télédétection (étape 6).
 - **Surfaces** : les surfaces « déclarées » viennent de votre feuille manuscrite (ASP1 à confirmer). La surface « carte » est calculée sur l'ellipsoïde à partir des polygones.
 - Modification des limites : les anciennes limites sont conservées (`parcelle_geom_historique`). L'édition d'un polygone à trous/multi-parties n'est pas gérée dans l'éditeur graphique (importer à la place).
-- Import Excel : le type de la colonne « Brix » (racinaire ou turion) n'est pas déduit ; il est enregistré « à préciser » tant que vous ne le confirmez pas.
+- Import Excel : la colonne « Brix » du classeur de l'exploitation est du Brix racinaire (confirmé) ; « Brix blanche » est enregistré comme Brix blanc.
 - Pas encore : hors ligne, modules 03 à 15, interface de gestion des utilisateurs.
 
 Documents : `docs/ARCHITECTURE.md`, `docs/INFORMATIONS_A_FOURNIR.md`.

@@ -266,8 +266,8 @@ async function viewImport() {
     <div class="drop"><p>Classeur avec une feuille « Base » (une ligne = une date × un bloc).</p>
       <label style="max-width:420px;margin:0 auto 10px">Que représente la colonne « Brix » ?
         <select id="brixType" ${canEdit() ? '' : 'disabled'}>
-          <option value="a_preciser">À préciser (à confirmer plus tard)</option>
           <option value="racinaire">Brix racinaire</option>
+          <option value="a_preciser">À préciser (à confirmer plus tard)</option>
           <option value="turion">Brix des turions</option></select></label>
       <input type="file" id="xlsFile" accept=".xlsx" ${canEdit() ? '' : 'disabled'}></div>
     <p class="muted">Aperçu d'abord : rien n'est enregistré avant votre validation. Une mesure déjà en base n'est jamais écrasée (doublon ignoré, différence consignée en conflit).</p>
