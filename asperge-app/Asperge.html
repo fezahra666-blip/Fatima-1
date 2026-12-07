@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Asperge — Pilotage cultural</title>
+<meta name="theme-color" content="#0e2a1f">
+<meta name="description" content="Suivi complet des parcelles d'asperges : journal, cartes par vanne, météo, Brix, rappels.">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>:root{
+  --bg:#f3f1e8; --card:#fff; --ink:#15241c; --mut:#6a7a70; --line:#e3e0d2; --soft:#faf9f3;
+  --g950:#0a2018; --g900:#0e2a1f; --g800:#143b2b; --g700:#1d5a3f; --g600:#2b7a52; --g500:#3f9a5f; --g400:#7cc06a; --g100:#e4f1de;
+  --vio:#6b3fa0; --vio2:#8e5bd1; --vio-l:#f0e8fa;
+  --warn:#d98a14; --danger:#c8412f; --ok:#2f8f4e; --info:#2a7cc0;
+  --r:16px; --sh:0 1px 2px rgba(20,40,30,.06),0 8px 24px -12px rgba(20,40,30,.18);
+  --serif:ui-serif,"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+svg.i{width:1.2em;height:1.2em;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.22em;flex:none}
+h1,h2,h3{font-family:var(--serif);letter-spacing:-.01em;font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- splash ---------- */
+#splash{position:fixed;inset:0;z-index:100;background:#0a2018;overflow:hidden;transition:opacity .7s ease,visibility .7s;cursor:pointer}
+#splash.off{opacity:0;visibility:hidden}
+#splash svg.scene{position:absolute;inset:0;width:100%;height:100%}
+#splash .txt{position:absolute;left:0;right:0;top:12%;text-align:center;color:#fff;padding:0 20px}
+#splash .kick{letter-spacing:.38em;font-size:12px;text-transform:uppercase;color:#f6d9a8;opacity:0;animation:fadeUp .9s .4s forwards}
+#splash h1{font-size:clamp(44px,9vw,92px);line-height:1;margin:10px 0 8px;font-weight:500;opacity:0;animation:fadeUp 1s .7s forwards}
+#splash h1 em{color:#b890ee;font-style:italic}
+#splash .sub{font-size:clamp(14px,2.4vw,18px);opacity:0;color:#d6e8d4;animation:fadeUp 1s 1.1s forwards}
+#splash .enter{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);padding:13px 30px;border-radius:99px;background:rgba(255,255,255,.12);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.35);color:#fff;letter-spacing:.08em;font-size:14px;opacity:0;animation:fadeUp .8s 1.8s forwards}
+#splash .enter:hover{background:rgba(255,255,255,.22)}
+.spear i{display:block}
+.spear{transform-box:fill-box;transform-origin:50% 100%;animation:grow 1.5s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d)}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.sunrise{animation:rise 3s ease-out both}
+@keyframes rise{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+
+/* ---------- layout ---------- */
+.app{display:grid;grid-template-columns:268px minmax(0,1fr);min-height:100vh}
+.side{background:linear-gradient(180deg,var(--g900),var(--g950));color:#dfeee0;padding:22px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px;overflow:auto}
+.brand{display:flex;align-items:center;gap:12px;padding:4px 8px 18px}
+.brand .logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(160deg,var(--g600),var(--g800));display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.brand b{font-family:var(--serif);font-size:20px;font-weight:600;color:#fff;display:block;line-height:1.1}
+.brand small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8fb59a}
+.nav a{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;color:#c4dcc8;text-decoration:none;font-weight:500;position:relative}
+.nav a:hover{background:rgba(255,255,255,.07)}
+.nav a.on{background:linear-gradient(90deg,rgba(124,192,106,.24),rgba(124,192,106,.06));color:#fff;box-shadow:inset 3px 0 0 var(--g400)}
+.nav a svg{width:20px;height:20px}
+.nav .badge{margin-left:auto;background:var(--danger);color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;min-width:20px;text-align:center}
+.side .foot{margin-top:auto;padding:14px 10px;font-size:12px;color:#8fb59a;border-top:1px solid rgba(255,255,255,.08)}
+.side .foot b{color:#fff;font-weight:600}
+main{padding:26px 30px 60px;min-width:0}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.top h2{font-size:30px;line-height:1.1}
+.top p{color:var(--mut);margin-top:4px}
+.top .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tabbar{display:none}
+
+/* ---------- ui kit ---------- */
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:20px;border:1px solid rgba(0,0,0,.02)}
+.card h3{font-size:18px;margin-bottom:4px}
+.card .hint{color:var(--mut);font-size:13px;margin-bottom:14px}
+.grid{display:grid;gap:18px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g-main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;background:var(--g700);color:#fff;font-weight:600;transition:.15s;white-space:nowrap}
+.btn:hover{background:var(--g600);transform:translateY(-1px)}
+.btn.sec{background:#fff;color:var(--g800);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.sec:hover{background:var(--soft)}
+.btn.vio{background:var(--vio)}.btn.vio:hover{background:var(--vio2)}
+.btn.danger{background:var(--danger)}
+.btn.sm{padding:6px 11px;font-size:13px;border-radius:9px}
+.btn.ghost{background:transparent;color:var(--mut);box-shadow:none}
+.btn.ghost:hover{background:rgba(0,0,0,.05);color:var(--ink)}
+.btn:disabled{opacity:.5;pointer-events:none}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+label.f>input,label.f>select,label.f>textarea,.inp{font-size:15px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--ink);padding:10px 12px;border-radius:11px;border:1.5px solid var(--line);background:#fff;width:100%;min-width:0;outline:none;transition:.15s}
+label.f>input:focus,label.f>select:focus,label.f>textarea:focus,.inp:focus{border-color:var(--g500);box-shadow:0 0 0 3px rgba(63,154,95,.18)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;font-size:13px;font-weight:600;background:var(--soft);border:1.5px solid var(--line);color:var(--ink)}
+.chip.on{color:#fff;border-color:transparent}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+table.t td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.t tr:hover td{background:var(--soft)}
+.scroll{overflow:auto;max-width:100%}
+.empty{padding:30px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:14px;background:var(--soft)}
+.seg{display:inline-flex;background:#e9e6d8;border-radius:12px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{padding:7px 14px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mut)}
+.seg button.on{background:#fff;color:var(--g800);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.kpi{background:#fff;border-radius:var(--r);padding:16px 18px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.kpi small{display:block;color:var(--mut);font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.kpi b{display:block;font-family:var(--serif);font-size:30px;line-height:1.15;margin:4px 0 2px;font-weight:600}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi::after{content:"";position:absolute;right:-18px;top:-18px;width:70px;height:70px;border-radius:50%;background:var(--k,var(--g100));opacity:.7}
+.bar{height:10px;border-radius:99px;background:#ece9dc;overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--g500),var(--g400))}
+
+/* hero */
+.hero{border-radius:22px;color:#fff;padding:28px 30px;position:relative;overflow:hidden;background:radial-gradient(120% 140% at 85% -20%,#2f7d57 0,transparent 55%),linear-gradient(135deg,var(--g800),var(--g950));box-shadow:var(--sh)}
+.hero .k{letter-spacing:.2em;font-size:11px;text-transform:uppercase;color:#f1d79f}
+.hero h2{font-size:clamp(28px,4vw,42px);margin:6px 0 4px;font-weight:500}
+.hero h2 em{font-style:italic;color:#c7a4f5}
+.hero p{color:#cfe3d0}
+.hero .chips{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.hero .chips span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:6px 13px;border-radius:99px;font-size:13px}
+.hero svg.deco{position:absolute;right:0;bottom:0;height:100%;width:46%;opacity:.95;pointer-events:none}
+
+/* alerts */
+.al{display:flex;gap:12px;padding:12px 14px;border-radius:13px;background:var(--soft);border-left:5px solid var(--c,var(--info));align-items:flex-start}
+.al+.al{margin-top:9px}
+.al .ic{color:var(--c);margin-top:2px}
+.al b{display:block;font-size:14.5px}
+.al span{font-size:13px;color:var(--mut)}
+.al .acts{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.al.danger{--c:var(--danger);background:#fdf0ed}.al.warn{--c:var(--warn);background:#fdf5e6}.al.info{--c:var(--info);background:#eef5fb}.al.ok{--c:var(--ok);background:#edf7ef}
+
+/* picker (parcelles / vannes) */
+.site-h{display:flex;align-items:center;gap:10px;margin:14px 0 8px;font-family:var(--serif);font-size:17px;font-weight:600}
+.site-h small{font-family:var(--sans);font-size:12px;color:var(--mut);font-weight:500}
+.parcels{display:grid;grid-template-columns:repeat(auto-fill,minmax(188px,1fr));gap:10px}
+.pc{border:1.5px solid var(--line);border-radius:14px;padding:10px;background:#fff}
+.pc.has{border-color:var(--pcol);box-shadow:0 0 0 3px color-mix(in srgb,var(--pcol) 14%,transparent)}
+.pc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.pc-h b{font-size:15px}.pc-h small{color:var(--mut);font-size:12px}
+.pc-h button{font-size:11px;font-weight:700;color:var(--g700);padding:2px 6px;border-radius:6px}
+.pc-h button:hover{background:var(--g100)}
+.vg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.v{padding:9px 0 7px;border-radius:9px;background:#f0eee3;font-weight:700;font-size:13px;color:#5b6b61;transition:.12s;line-height:1.1;border:1.5px solid transparent}
+.v small{display:block;font-size:9.5px;font-weight:600;opacity:.75}
+.v:hover{background:#e6e3d3}
+.v.on{background:var(--pcol);color:#fff;transform:scale(1.04);box-shadow:0 3px 8px -2px var(--pcol)}
+.v.bad{border-color:var(--danger)}
+.sumbar{position:sticky;bottom:12px;background:var(--g900);color:#fff;padding:12px 18px;border-radius:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;box-shadow:0 12px 30px -10px rgba(0,0,0,.45);z-index:5;margin-top:16px}
+.sumbar b{font-family:var(--serif);font-size:20px}
+.sumbar small{color:#a9c9b1;display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+
+/* week strip */
+.week{display:grid;grid-template-columns:auto repeat(7,1fr) auto;gap:6px;align-items:stretch;margin-bottom:16px}
+.wd{padding:8px 2px;border-radius:12px;background:var(--soft);border:1.5px solid var(--line);text-align:center;font-size:12px;color:var(--mut);position:relative}
+.wd b{display:block;font-size:17px;color:var(--ink);font-family:var(--serif)}
+.wd.on{background:var(--g800);color:#cfe3d0;border-color:var(--g800)}.wd.on b{color:#fff}
+.wd.today{border-color:var(--vio)}
+.wd .dots{display:flex;gap:2px;justify-content:center;margin-top:3px;height:6px}
+.wd .dots i{width:6px;height:6px;border-radius:50%}
+.wk-nav{display:grid;place-items:center;padding:0 8px;border-radius:12px;background:var(--soft);border:1.5px solid var(--line)}
+.wk-nav:hover{background:#fff}
+
+/* map */
+.mapwrap{background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:12px;overflow:auto}
+.mapwrap svg{display:block;width:100%;height:auto;min-width:640px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto}
+.tip{position:absolute;pointer-events:none;background:rgba(14,42,31,.94);color:#fff;border-radius:10px;padding:8px 11px;font-size:12px;line-height:1.5;transform:translate(-50%,-100%);white-space:nowrap;z-index:4;display:none}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tl{position:relative;height:74px;margin-top:6px}
+
+/* modal / toast */
+.ov{position:fixed;inset:0;background:rgba(10,32,24,.55);backdrop-filter:blur(3px);display:grid;place-items:center;z-index:90;padding:18px}
+.md{background:#fff;border-radius:20px;max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:26px;box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+.md h3{font-size:22px;margin-bottom:10px}
+.md .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+#toasts{position:fixed;right:18px;bottom:18px;z-index:120;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--g900);color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px -8px rgba(0,0,0,.4);font-weight:500;animation:fadeUp .3s both;max-width:360px}
+.toast.err{background:var(--danger)}.toast.ok{background:var(--g700)}
+
+.ptag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;color:#fff;background:var(--tc)}
+.muted{color:var(--mut)}
+.small{font-size:13px}
+.mt{margin-top:18px}.mt2{margin-top:10px}
+hr.s{border:0;border-top:1px solid var(--line);margin:18px 0}
+.stagebar{display:flex;height:38px;border-radius:12px;overflow:hidden;margin-top:10px}
+.stagebar div{display:grid;place-items:center;font-size:11px;color:#fff;font-weight:700;overflow:hidden;white-space:nowrap;padding:0 4px}
+
+@media(max-width:1100px){.g-main,.g3{grid-template-columns:1fr}}
+@media(max-width:860px){
+  .app{grid-template-columns:1fr}
+  .side{display:none}
+  main{padding:18px 14px 96px}
+  .g2{grid-template-columns:1fr}
+  .top h2{font-size:25px}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--g900);z-index:50;padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;box-shadow:0 -6px 20px rgba(0,0,0,.2)}
+  .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;color:#a3c4aa;font-size:10px;text-decoration:none;padding:5px 0;border-radius:10px;position:relative}
+  .tabbar a.on{color:#fff;background:rgba(124,192,106,.2)}
+  .tabbar a svg{width:21px;height:21px}
+  .tabbar .badge{position:absolute;top:0;right:22%;background:var(--danger);color:#fff;border-radius:99px;font-size:9px;padding:0 5px;font-weight:700}
+  .hero svg.deco{opacity:.35;width:70%}
+  .week{grid-template-columns:repeat(7,1fr)}.wk-nav{display:none}
+}
+
+/* ---------- impression : rapport ---------- */
+#report{display:none}
+@media print{
+  body{background:#fff}
+  .app,#splash,#toasts,.ov{display:none!important}
+  #report{display:block!important;padding:0}
+  @page{size:A4 landscape;margin:12mm}
+}
+#report h1{font-size:26px;margin-bottom:2px}
+#report h2{font-size:17px;margin:18px 0 6px;border-bottom:2px solid var(--g700);padding-bottom:3px}
+#report table{width:100%;border-collapse:collapse;font-size:11.5px}
+#report th,#report td{border:1px solid #d7d4c5;padding:4px 6px;text-align:left}
+#report th{background:#eef0e6}
+#report svg{width:100%;height:auto;page-break-inside:avoid}
+</style>
+</head>
+<body>
+<div id="splash"></div>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <main id="view"></main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<div id="report"></div>
+<div id="toasts"></div>
+<script>'use strict';
+/* =====================================================================
+   CORE : utilitaires, état, stockage, calculs, couches de carte, alertes
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today = () => ymd(new Date());
+const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return ymd(d); };
+const diffDays = (a, b) => Math.round((parseD(a) - parseD(b)) / 86400000);
+const fmtD = s => s ? s.slice(8) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '—';
+const fmtDM = s => s.slice(8) + '/' + s.slice(5, 7);
+const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const MONTHS_L = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const DAYS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
+const DAYS_L = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const dow = s => (parseD(s).getDay() + 6) % 7;
+const weekStart = s => addDays(s, -dow(s));
+function isoWeek(s) {
+  const d = parseD(s); d.setHours(12);
+  const t = new Date(d); t.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7));
+  const w1 = new Date(t.getFullYear(), 0, 4);
+  return { w: 1 + Math.round(((t - w1) / 86400000 - 3 + ((w1.getDay() + 6) % 7)) / 7), y: t.getFullYear() };
+}
+const nf = (v, d = 2) => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toLocaleString('fr-FR', { maximumFractionDigits: d, minimumFractionDigits: 0 });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+const sum = a => a.reduce((x, y) => x + y, 0);
+const mean = a => a.length ? sum(a) / a.length : null;
+const num = v => (v === '' || v === null || v === undefined || isNaN(+v)) ? null : +v;
+
+/* ---------- icônes ---------- */
+const ICONS = {
+  home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  cloud: '<path d="M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9a4.5 4.5 0 0 1 0 9z"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>',
+  bell: '<path d="M18 16V11a6 6 0 0 0-12 0v5l-2 2h16z"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 15h9"/>',
+  fert: '<path d="M12 21v-9"/><path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6z"/><path d="M12 14c0-3-2.5-5-6-5 0 3.500 2.500 5 6 5z"/>',
+  bag: '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  hoe: '<path d="M5 21L15 7"/><path d="M13 5c3-2 6-1 7 1-3 0-5 1-7 4z"/>',
+  spear: '<path d="M12 21V9"/><path d="M12 3c2.200 1.500 2.500 4 0 6-2.500-2-2.200-4.500 0-6z"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  tool: '<path d="M14.700 6.300a4 4 0 0 0-5.400 5.400L3 18l3 3 6.300-6.300a4 4 0 0 0 5.400-5.400l-2.600 2.600-2.400-.6-.6-2.400z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
+  upload: '<path d="M12 15V3M7 8l5-5 5 5M4 20h16"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  chevL: '<path d="M15 5l-7 7 7 7"/>',
+  chevR: '<path d="M9 5l7 7-7 7"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.600"/><path d="M21 16l-5-5-9 9"/>',
+  print: '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500v.01"/>',
+  temp: '<path d="M14 14.800V5a2 2 0 0 0-4 0v9.800a4 4 0 1 0 4 0z"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.300 5.700M20 4v7h-7"/>'
+};
+const ico = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
+
+/* ---------- configuration métier ---------- */
+const TYPES = {
+  traitement: { label: 'Traitement', color: '#7c4dbd', icon: 'flask' },
+  irrigation: { label: 'Irrigation', color: '#1e88c9', icon: 'drop' },
+  fertigation: { label: 'Fertigation', color: '#00a38c', icon: 'fert' },
+  engrais: { label: 'Engrais (fond)', color: '#c98a1b', icon: 'bag' },
+  desherbage: { label: 'Désherbage', color: '#7d8f2a', icon: 'hoe' },
+  recolte: { label: 'Récolte', color: '#2f8f4e', icon: 'spear' },
+  observation: { label: 'Observation', color: '#d1495b', icon: 'eye' },
+  travaux: { label: 'Travaux / fanage', color: '#5d7a8c', icon: 'tool' }
+};
+const FAMILLES = ['Fongicide', 'Insecticide', 'Herbicide', 'Acaricide', 'Biostimulant', 'Autre'];
+const OBS = {
+  vigueur: {
+    label: 'Vigueur / zones', value: 'Mesure (ex. nb de turions)', levels: [
+      ['faible', 'Zone faible', '#e4572e'], ['moyenne', 'Zone moyenne', '#f2a541'], ['normale', 'Zone normale', '#7cb342'], ['forte', 'Zone forte', '#1f7a3a']]
+  },
+  adventices: {
+    label: 'Mauvaises herbes', value: 'Recouvrement (%)', levels: [
+      ['aucune', 'Propre', '#7cb342'], ['faible', 'Faible', '#f2d04b'], ['moyenne', 'Moyenne', '#f2a541'], ['forte', 'Forte', '#c0392b']]
+  },
+  sanitaire: {
+    label: 'Maladies & ravageurs', value: 'Plants touchés (%)', levels: [
+      ['absent', 'Absent', '#7cb342'], ['faible', 'Faible', '#f2d04b'], ['moyen', 'Moyen', '#f2a541'], ['fort', 'Fort', '#c0392b']]
+  }
+};
+const FIELDS = {
+  traitement: [
+    { k: 'produit', l: 'Produit', t: 'text', list: 'produits', req: 1 },
+    { k: 'famille', l: 'Famille', t: 'select', o: FAMILLES },
+    { k: 'dose', l: 'Dose', t: 'number' },
+    { k: 'unite', l: 'Unité', t: 'select', o: ['L/ha', 'kg/ha', 'mL/hl', 'g/hl'] },
+    { k: 'bouillie', l: 'Bouillie (L/ha)', t: 'number' },
+    { k: 'dar', l: 'DAR (jours)', t: 'number' },
+    { k: 'cible', l: 'Cible (maladie / ravageur)', t: 'text', list: 'cibles' }],
+  irrigation: [
+    { k: 'heures', l: 'Durée par vanne (h)', t: 'number', req: 1 },
+    { k: 'volume', l: 'Volume par vanne (m³)', t: 'number' }],
+  fertigation: [
+    { k: 'produit', l: 'Engrais', t: 'text', list: 'produits', req: 1 },
+    { k: 'kgha', l: 'Dose (kg/ha)', t: 'number', req: 1 },
+    { k: 'n', l: 'N (%)', t: 'number' }, { k: 'p', l: 'P₂O₅ (%)', t: 'number' }, { k: 'kk', l: 'K₂O (%)', t: 'number' },
+    { k: 'ec', l: 'CE (mS/cm)', t: 'number' }, { k: 'ph', l: 'pH', t: 'number' }],
+  engrais: [
+    { k: 'produit', l: 'Engrais / amendement', t: 'text', list: 'produits', req: 1 },
+    { k: 'kgha', l: 'Dose (kg/ha)', t: 'number', req: 1 },
+    { k: 'n', l: 'N (%)', t: 'number' }, { k: 'p', l: 'P₂O₅ (%)', t: 'number' }, { k: 'kk', l: 'K₂O (%)', t: 'number' }],
+  desherbage: [
+    { k: 'methode', l: 'Méthode', t: 'select', o: ['Manuel', 'Mécanique', 'Chimique', 'Thermique'] },
+    { k: 'ouvriers', l: 'Ouvriers', t: 'number' }, { k: 'heures', l: 'Heures totales', t: 'number' }],
+  recolte: [
+    { k: 'kg', l: 'Poids récolté (kg)', t: 'number', req: 1 },
+    { k: 'ouvriers', l: 'Ouvriers', t: 'number' }, { k: 'heures', l: 'Heures totales', t: 'number' }],
+  observation: [
+    { k: 'cat', l: 'Type d’observation', t: 'select', o: Object.keys(OBS).map(k => [k, OBS[k].label]), req: 1 },
+    { k: 'niveau', l: 'Niveau', t: 'level', req: 1 },
+    { k: 'valeur', l: 'Mesure', t: 'number' },
+    { k: 'detail', l: 'Précision (espèce, organisme…)', t: 'text', list: 'cibles' }],
+  travaux: [
+    { k: 'travail', l: 'Travail', t: 'text', list: 'travaux', req: 1 },
+    { k: 'ouvriers', l: 'Ouvriers', t: 'number' }, { k: 'heures', l: 'Heures totales', t: 'number' }]
+};
+const SUGGEST = {
+  cibles: ['Stemphylium', 'Rouille', 'Fusariose', 'Criocère', 'Mouche de l’asperge', 'Thrips', 'Noctuelles', 'Pourriture des griffes', 'Chénopode', 'Liseron', 'Chiendent'],
+  travaux: ['Fanage / coupe des fougères', 'Nettoyage des parcelles', 'Buttage', 'Épandage compost', 'Réparation réseau', 'Entretien des vannes']
+};
+const PALETTE = ['#7c4dbd', '#e4572e', '#1e88c9', '#f2a541', '#00a38c', '#d1495b', '#5d7a8c', '#a3b836', '#c75fa0', '#3b5bdb', '#8d6e63', '#26a69a'];
+
+function defaultStages() {
+  return [
+    { id: 'r1', name: 'Récolte 1', from: '02-20', to: '04-30', kind: 'recolte', color: '#2f8f4e' },
+    { id: 'f1', name: 'Végétation / reconstitution', from: '05-01', to: '08-14', kind: 'veg', color: '#8bbf5a' },
+    { id: 'r2', name: 'Récolte 2', from: '08-15', to: '10-10', kind: 'recolte', color: '#1f7a5a' },
+    { id: 'f2', name: 'Fougère / mise en réserve', from: '10-11', to: '11-30', kind: 'veg', color: '#c9a227' },
+    { id: 'z', name: 'Repos végétatif', from: '12-01', to: '02-19', kind: 'repos', color: '#6c8ea4' }
+  ];
+}
+
+/* ---------- état + stockage ---------- */
+const KEY = 'asperge-pilotage-v1';
+let S;
+let storageOK = true;
+function defaultState() {
+  return {
+    v: 1,
+    settings: {
+      target: 95.6, farm: 'Asperge', lat: '', lon: '', remindTime: '18:00', morningTime: '07:30', notif: false,
+      frost: 2, heat: 38, humRisk: 85, brixEvery: 30, stages: defaultStages()
+    },
+    sites: [], parcels: [], records: [], meteo: {}, roots: [], programs: [], notified: {}
+  };
+}
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { storageOK = false; }
+  let st = null; try { st = raw ? JSON.parse(raw) : null; } catch (e) { st = null; }
+  const d = defaultState();
+  if (!st) st = d; else {
+    st.settings = { ...d.settings, ...(st.settings || {}) };
+    for (const k of ['sites', 'parcels', 'records', 'roots', 'programs']) st[k] = st[k] || [];
+    st.meteo = st.meteo || {}; st.notified = st.notified || {};
+  }
+  S = st;
+}
+let saveT;
+function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 120); }
+function saveNow() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }
+  catch (e) { storageOK = false; toast('Sauvegarde impossible : stockage bloqué ou plein. Exporte une copie (Paramètres).', 'err'); }
+}
+window.addEventListener('beforeunload', saveNow);
+
+/* ---------- toasts / modales ---------- */
+function toast(msg, kind = '') {
+  let box = $('#toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
+  const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg; box.appendChild(t);
+  setTimeout(() => { t.style.opacity = 0; t.style.transition = '.4s'; setTimeout(() => t.remove(), 400); }, 3600);
+}
+function modal({ title, body, actions }) {
+  return new Promise(res => {
+    const ov = document.createElement('div'); ov.className = 'ov';
+    ov.innerHTML = `<div class="md" role="dialog"><h3>${title || ''}</h3><div class="mb">${body || ''}</div><div class="acts"></div></div>`;
+    const acts = $('.acts', ov);
+    const close = v => { ov.remove(); res(v); };
+    (actions || [{ label: 'OK', cls: '', v: true }]).forEach(a => {
+      const b = document.createElement('button'); b.className = 'btn ' + (a.cls || ''); b.innerHTML = a.label;
+      b.onclick = () => { if (a.fn) { const r = a.fn(ov); if (r === false) return; close(r ?? a.v); } else close(a.v); };
+      acts.appendChild(b);
+    });
+    ov.addEventListener('mousedown', e => { if (e.target === ov) close(null); });
+    document.body.appendChild(ov);
+    const f = $('input,select', ov); if (f && !f.disabled) f.focus();
+  });
+}
+const confirmBox = (msg, ok = 'Confirmer', danger = true) => modal({ title: 'Confirmation', body: `<p>${msg}</p>`, actions: [{ label: 'Annuler', cls: 'sec', v: false }, { label: ok, cls: danger ? 'danger' : '', v: true }] });
+
+/* ---------- structure ---------- */
+const P = id => S.parcels.find(p => p.id === id);
+const SITE = id => S.sites.find(s => s.id === id);
+const vArea = p => p.area / p.nv;
+const vkey = (p, i) => p.id + ':' + i;
+const totalArea = () => sum(S.parcels.map(p => +p.area || 0));
+const totalVannes = () => sum(S.parcels.map(p => +p.nv || 0));
+function parcelLabel(p) { const s = SITE(p.siteId); return (s ? s.name + ' · ' : '') + p.name; }
+function allVannes() { const o = []; for (const p of S.parcels) for (let i = 0; i < p.nv; i++) o.push({ p, i, key: vkey(p, i), a: vArea(p) }); return o; }
+
+function targetsOf(r) {
+  const o = [];
+  for (const [pid, arr] of Object.entries(r.t || {})) { const p = P(pid); if (!p) continue; for (const i of arr) if (i < p.nv) o.push({ p, i, key: vkey(p, i), a: vArea(p) }); }
+  return o;
+}
+const recArea = r => sum(targetsOf(r).map(t => t.a));
+const recs = (from, to, type) => S.records.filter(r => r.date >= from && r.date <= to && (!type || r.type === type));
+function recSummary(r) {
+  const d = r.d || {};
+  switch (r.type) {
+    case 'traitement': return `${d.produit || '?'}${d.dose ? ' · ' + nf(d.dose) + ' ' + (d.unite || '') : ''}${d.cible ? ' · ' + d.cible : ''}`;
+    case 'irrigation': return `${nf(d.heures)} h / vanne${d.volume ? ' · ' + nf(d.volume) + ' m³' : ''}`;
+    case 'fertigation': case 'engrais': return `${d.produit || '?'} · ${nf(d.kgha)} kg/ha`;
+    case 'desherbage': return `${d.methode || ''}${d.ouvriers ? ' · ' + d.ouvriers + ' ouvr.' : ''}`;
+    case 'recolte': return `${nf(d.kg)} kg${d.ouvriers ? ' · ' + d.ouvriers + ' ouvr.' : ''}`;
+    case 'observation': { const o = OBS[d.cat]; const lv = o && o.levels.find(l => l[0] === d.niveau); return `${o ? o.label : ''} : ${lv ? lv[1] : d.niveau}${d.valeur != null && d.valeur !== '' ? ' (' + nf(d.valeur) + ')' : ''}${d.detail ? ' · ' + d.detail : ''}`; }
+    case 'travaux': return `${d.travail || ''}${d.ouvriers ? ' · ' + d.ouvriers + ' ouvr.' : ''}`;
+  }
+  return '';
+}
+function targetsLabel(r) {
+  const parts = [];
+  for (const [pid, arr] of Object.entries(r.t || {})) {
+    const p = P(pid); if (!p || !arr.length) continue;
+    parts.push(arr.length === p.nv ? p.name : `${p.name} (V${arr.map(i => i + 1).join(',')})`);
+  }
+  return parts.join(' · ');
+}
+function knownProducts(types = ['traitement', 'fertigation', 'engrais']) {
+  const m = new Map();
+  [...S.records].sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => { if (types.includes(r.type) && r.d.produit) m.set(r.d.produit, r); });
+  return m;
+}
+const matchRec = (r, m) => {
+  if (!m) return true;
+  const d = r.d || {};
+  return [d.produit, d.famille, d.travail, d.methode, d.cible].join(' ').toLowerCase().includes(m.toLowerCase());
+};
+
+/* ---------- calendrier cultural ---------- */
+function inStage(st, md) { return st.from <= st.to ? (md >= st.from && md <= st.to) : (md >= st.from || md <= st.to); }
+function stageOn(date) { const md = date.slice(5); return S.settings.stages.find(st => inStage(st, md)) || null; }
+function nextStage(date) {
+  let best = null; const y = +date.slice(0, 4);
+  for (const st of S.settings.stages) {
+    for (const yy of [y, y + 1]) {
+      const c = `${yy}-${st.from}`;
+      if (c > date) { if (!best || c < best.date) best = { st, date: c, days: diffDays(c, date) }; break; }
+    }
+  }
+  return best;
+}
+function stageBands(fromY, toY) {
+  const out = [];
+  for (let y = fromY - 1; y <= toY; y++) for (const st of S.settings.stages) {
+    if (st.from <= st.to) out.push({ from: `${y}-${st.from}`, to: `${y}-${st.to}`, color: st.color, name: st.name, kind: st.kind });
+    else out.push({ from: `${y}-${st.from}`, to: `${y + 1}-${st.to}`, color: st.color, name: st.name, kind: st.kind });
+  }
+  return out;
+}
+const inHarvest = date => { const st = stageOn(date); return !!(st && st.kind === 'recolte'); };
+
+/* ---------- météo / racines ---------- */
+const metDay = d => S.meteo[d] || null;
+const tmoy = m => (m && m.tmax != null && m.tmin != null) ? (m.tmax + m.tmin) / 2 : null;
+
+/* ---------- DAR ---------- */
+function darMap(asOf) {
+  const m = {};
+  for (const r of S.records) {
+    if (r.type !== 'traitement' || !(+r.d.dar > 0) || r.date > asOf) continue;
+    const until = addDays(r.date, +r.d.dar);
+    if (until > asOf) for (const t of targetsOf(r)) { if (!m[t.key] || m[t.key].until < until) m[t.key] = { until, produit: r.d.produit }; }
+  }
+  return m;
+}
+
+/* ---------- couleurs ---------- */
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgb2hex = a => '#' + a.map(v => pad(Math.round(v).toString(16))).join('');
+const mix = (a, b, t) => { const A = hex2rgb(a), B = hex2rgb(b); return rgb2hex(A.map((v, i) => v + (B[i] - v) * t)); };
+const lum = h => { const [r, g, b] = hex2rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+const txtOn = h => lum(h) > 0.62 ? '#14241b' : '#ffffff';
+const EMPTY_C = '#e8e5d8';
+
+/* ---------- couches de carte ---------- */
+const LAYERS = [
+  { id: 'traitement', label: 'Traitements', color: TYPES.traitement.color },
+  { id: 'irrigation', label: 'Irrigation (heures)', color: TYPES.irrigation.color },
+  { id: 'fertigation', label: 'Fertigation (kg/ha)', color: TYPES.fertigation.color },
+  { id: 'engrais', label: 'Engrais de fond (kg/ha)', color: TYPES.engrais.color },
+  { id: 'desherbage', label: 'Désherbage (passages)', color: TYPES.desherbage.color },
+  { id: 'recolte', label: 'Récolte (kg)', color: TYPES.recolte.color },
+  { id: 'vigueur', label: 'Zones de vigueur', color: '#7cb342' },
+  { id: 'adventices', label: 'Mauvaises herbes', color: '#f2a541' },
+  { id: 'sanitaire', label: 'Maladies & ravageurs', color: '#c0392b' },
+  { id: 'since', label: 'Jours depuis dernier passage', color: '#5d7a8c' },
+  { id: 'dar', label: 'Délai avant récolte (DAR)', color: '#c8412f' }
+];
+function productColor(name) {
+  const names = [...new Set([...S.records].filter(r => r.type === 'traitement').sort((a, b) => a.date < b.date ? -1 : 1).map(r => r.d.produit))];
+  const i = names.indexOf(name); return PALETTE[(i < 0 ? 0 : i) % PALETTE.length];
+}
+function seqLegend(max, c0, c1, unit) {
+  return [0, .25, .5, .75, 1].map(t => ({ c: mix(c0, c1, t), t: nf(max * t, max < 10 ? 1 : 0) + ' ' + unit }));
+}
+function computeLayer(id, from, to, o = {}) {
+  const cells = {}; const legend = []; let note = '';
+  const V = allVannes();
+  const R = S.records.filter(r => r.date >= from && r.date <= to);
+  const touched = () => Object.values(cells).filter(c => c.on);
+  const sumArea = () => sum(V.filter(v => cells[v.key] && cells[v.key].on).map(v => v.a));
+  if (id === 'traitement') {
+    const rs = R.filter(r => r.type === 'traitement' && matchRec(r, o.match)).sort((a, b) => a.date < b.date ? -1 : 1);
+    const per = {};
+    rs.forEach(r => targetsOf(r).forEach(t => { (per[t.key] = per[t.key] || []).push(r); }));
+    const byProd = {};
+    for (const v of V) {
+      const l = per[v.key];
+      if (!l) { cells[v.key] = { c: EMPTY_C, l: '—', s: '', on: false }; continue; }
+      const last = l[l.length - 1];
+      cells[v.key] = { c: productColor(last.d.produit), l: trunc(last.d.produit || '?', 13) + (l.length > 1 ? ` ×${l.length}` : ''), s: fmtDM(last.date) + (last.d.dose ? ' · ' + nf(last.d.dose) + (last.d.unite ? last.d.unite.replace('/ha', '') : '') : ''), on: true };
+      const k = last.d.produit; byProd[k] = byProd[k] || { n: 0, a: 0 }; byProd[k].n++; byProd[k].a += v.a;
+    }
+    Object.entries(byProd).forEach(([k, v]) => legend.push({ c: productColor(k), t: `${k} — ${nf(v.a, 1)} ha (${v.n} v.)` }));
+    legend.push({ c: EMPTY_C, t: 'Non traité sur la période' });
+  } else if (['irrigation', 'fertigation', 'engrais', 'desherbage', 'recolte'].includes(id)) {
+    const rs = R.filter(r => r.type === id); const val = {};
+    for (const r of rs) {
+      const T = targetsOf(r); const A = sum(T.map(t => t.a));
+      for (const t of T) {
+        let x = 0;
+        if (id === 'irrigation') x = +r.d.heures || 0;
+        else if (id === 'fertigation' || id === 'engrais') x = +r.d.kgha || 0;
+        else if (id === 'desherbage') x = 1;
+        else if (id === 'recolte') x = A ? (+r.d.kg || 0) * t.a / A : 0;
+        val[t.key] = (val[t.key] || 0) + x;
+      }
+    }
+    const max = Math.max(0, ...Object.values(val));
+    const c1 = { irrigation: '#1558a8', fertigation: '#00796b', engrais: '#a8650a', desherbage: '#59691a', recolte: '#1b6b36' }[id];
+    const c0 = mix(c1, '#ffffff', .86); const unit = { irrigation: 'h', fertigation: 'kg/ha', engrais: 'kg/ha', desherbage: 'passage(s)', recolte: 'kg' }[id];
+    for (const v of V) {
+      const x = val[v.key];
+      if (x == null) { cells[v.key] = { c: EMPTY_C, l: '—', s: '', on: false }; continue; }
+      cells[v.key] = { c: mix(c0, c1, max ? Math.min(1, x / max) : 0), l: nf(x, 1) + ' ' + (id === 'desherbage' ? '×' : unit === 'passage(s)' ? '' : unit), s: id === 'recolte' ? nf(x / v.a, 0) + ' kg/ha' : '', on: true };
+      if (id === 'desherbage') cells[v.key].l = '×' + nf(x, 0);
+    }
+    seqLegend(max, c0, c1, unit).forEach(x => legend.push(x)); legend.push({ c: EMPTY_C, t: 'Aucune saisie' });
+    const tot = sum(Object.values(val));
+    if (id === 'recolte') note = `Récolte totale sur la période : ${nf(tot, 0)} kg · ${nf(sumArea() ? tot / sumArea() : 0, 0)} kg/ha sur surface récoltée`;
+  } else if (OBS[id]) {
+    const rs = R.filter(r => r.type === 'observation' && r.d.cat === id).sort((a, b) => a.date < b.date ? -1 : 1);
+    const last = {};
+    rs.forEach(r => targetsOf(r).forEach(t => { last[t.key] = r; }));
+    const stat = {};
+    for (const v of V) {
+      const r = last[v.key];
+      if (!r) { cells[v.key] = { c: EMPTY_C, l: 'non saisi', s: '', on: false }; continue; }
+      const lv = OBS[id].levels.find(l => l[0] === r.d.niveau) || [0, r.d.niveau, '#999'];
+      cells[v.key] = { c: lv[2], l: lv[1].replace('Zone ', ''), s: (r.d.valeur !== '' && r.d.valeur != null ? nf(r.d.valeur) + ' · ' : '') + fmtDM(r.date), on: true };
+      stat[lv[0]] = stat[lv[0]] || { n: 0, a: 0 }; stat[lv[0]].n++; stat[lv[0]].a += v.a;
+    }
+    OBS[id].levels.forEach(l => legend.push({ c: l[2], t: `${l[1]}${stat[l[0]] ? ' — ' + nf(stat[l[0]].a, 1) + ' ha (' + stat[l[0]].n + ' v.)' : ''}` }));
+    legend.push({ c: EMPTY_C, t: 'Non saisi' });
+  } else if (id === 'since') {
+    const type = o.type || 'traitement'; const last = {};
+    S.records.filter(r => r.type === type && r.date <= to && matchRec(r, o.match)).sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => targetsOf(r).forEach(t => { last[t.key] = r.date; }));
+    const bins = [[7, '#2f8f4e', '0–7 j'], [14, '#8bbf5a', '8–14 j'], [21, '#f2d04b', '15–21 j'], [30, '#f2a541', '22–30 j'], [9999, '#c8412f', '> 30 j']];
+    const cnt = {};
+    for (const v of V) {
+      const d = last[v.key];
+      if (!d) { cells[v.key] = { c: '#7a7f86', l: 'jamais', s: '', on: true }; cnt.never = (cnt.never || 0) + v.a; continue; }
+      const n = diffDays(to, d); const b = bins.find(b => n <= b[0]);
+      cells[v.key] = { c: b[1], l: n + ' j', s: fmtDM(d), on: true }; cnt[b[2]] = (cnt[b[2]] || 0) + v.a;
+    }
+    bins.forEach(b => legend.push({ c: b[1], t: `${b[2]}${cnt[b[2]] ? ' — ' + nf(cnt[b[2]], 1) + ' ha' : ''}` }));
+    legend.push({ c: '#7a7f86', t: `Jamais${cnt.never ? ' — ' + nf(cnt.never, 1) + ' ha' : ''}` });
+    note = `${TYPES[type].label}${o.match ? ' « ' + o.match + ' »' : ''} — situation au ${fmtD(to)}`;
+  } else if (id === 'dar') {
+    const dm = darMap(to); let n = 0, a = 0;
+    for (const v of V) {
+      const d = dm[v.key];
+      if (d) { cells[v.key] = { c: '#c8412f', l: 'DAR', s: 'jusqu’au ' + fmtDM(d.until), on: true }; n++; a += v.a; }
+      else cells[v.key] = { c: '#8bbf5a', l: 'OK', s: '', on: false };
+    }
+    legend.push({ c: '#c8412f', t: `Sous DAR — ${nf(a, 1)} ha (${n} v.)` }, { c: '#8bbf5a', t: 'Récolte autorisée' });
+    note = `Situation au ${fmtD(to)}`;
+  }
+  const on = V.filter(v => cells[v.key] && cells[v.key].on);
+  return { cells, legend, note, nOn: on.length, aOn: sum(on.map(v => v.a)) };
+}
+
+/* ---------- rendu SVG de la carte ---------- */
+const FONT = '-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif';
+function buildMapSVG(o) {
+  const L = computeLayer(o.layer, o.from, o.to, o.opts || {});
+  const meta = LAYERS.find(l => l.id === o.layer);
+  const cols = o.cols || 4, CW = 84, CH = 48, G = 3, PX = 8, HEAD = 28, GAP = 16, M = 26;
+  const vcOf = p => p.nv > 6 ? 3 : 2;
+  const dims = p => { const vc = vcOf(p), rows = Math.ceil(p.nv / vc); return { w: vc * CW + (vc - 1) * G + PX * 2, h: HEAD + rows * CH + (rows - 1) * G + PX }; };
+  const maxW = Math.max(180, ...S.parcels.map(p => dims(p).w)), maxH = Math.max(100, ...S.parcels.map(p => dims(p).h));
+  const W = M * 2 + cols * maxW + (cols - 1) * GAP;
+  let y = M; const out = [];
+  // en-tête
+  const farm = S.settings.farm || 'Asperge';
+  out.push(`<text x="${M}" y="${y + 22}" font-size="24" font-weight="700" fill="#14241b">${esc(farm)} — ${esc(meta.label)}</text>`);
+  const period = o.from === o.to ? `Date : ${fmtD(o.from)}` : `Période : ${fmtD(o.from)} → ${fmtD(o.to)}`;
+  out.push(`<text x="${M}" y="${y + 44}" font-size="13" fill="#5f6f65">${esc(period)}${L.note ? ' · ' + esc(L.note) : ''}</text>`);
+  out.push(`<text x="${W - M}" y="${y + 22}" font-size="13" text-anchor="end" fill="#5f6f65">${nf(L.aOn, 1)} ha concernés · ${L.nOn} vannes</text>`);
+  out.push(`<text x="${W - M}" y="${y + 44}" font-size="11" text-anchor="end" fill="#8a978f">édité le ${fmtD(today())}</text>`);
+  y += 64;
+  if (!S.parcels.length) { out.push(`<text x="${W / 2}" y="${y + 60}" text-anchor="middle" font-size="16" fill="#6a7a70">Aucune parcelle : crée la structure dans Paramètres.</text>`); y += 120; }
+  for (const s of S.sites) {
+    const ps = S.parcels.filter(p => p.siteId === s.id); if (!ps.length) continue;
+    const sa = sum(ps.map(p => p.area));
+    out.push(`<rect x="${M}" y="${y}" width="${W - M * 2}" height="30" rx="8" fill="#143b2b"/>`);
+    out.push(`<text x="${M + 14}" y="${y + 20}" font-size="15" font-weight="700" fill="#fff">${esc(s.name)}</text>`);
+    out.push(`<text x="${W - M - 14}" y="${y + 20}" font-size="12" text-anchor="end" fill="#b8d6bf">${nf(sa, 1)} ha · ${ps.length} parcelles · ${sum(ps.map(p => p.nv))} vannes</text>`);
+    y += 42;
+    ps.forEach((p, idx) => {
+      const col = idx % cols, row = Math.floor(idx / cols);
+      const px = M + col * (maxW + GAP), py = y + row * (maxH + GAP);
+      const vc = vcOf(p); const d = dims(p);
+      const ox = px + (maxW - d.w) / 2;
+      const on = Array.from({ length: p.nv }, (_, i) => L.cells[vkey(p, i)] && L.cells[vkey(p, i)].on).filter(Boolean).length;
+      out.push(`<rect x="${ox}" y="${py}" width="${d.w}" height="${d.h}" rx="12" fill="#faf9f3" stroke="#d5d1bf" stroke-width="1.2"/>`);
+      out.push(`<text x="${ox + PX + 2}" y="${py + 19}" font-size="14" font-weight="700" fill="#14241b">${esc(p.name)}</text>`);
+      out.push(`<text x="${ox + d.w - PX - 2}" y="${py + 19}" font-size="11" text-anchor="end" fill="#6a7a70">${nf(p.area, 2)} ha · ${on}/${p.nv}</text>`);
+      for (let i = 0; i < p.nv; i++) {
+        const c = L.cells[vkey(p, i)] || { c: EMPTY_C, l: '', s: '' };
+        const cx = ox + PX + (i % vc) * (CW + G), cy = py + HEAD + Math.floor(i / vc) * (CH + G);
+        const tc = txtOn(c.c);
+        out.push(`<rect x="${cx}" y="${cy}" width="${CW}" height="${CH}" rx="7" fill="${c.c}" stroke="#fff" stroke-width="1"/>`);
+        out.push(`<text x="${cx + 6}" y="${cy + 12}" font-size="9" font-weight="700" fill="${tc}" opacity=".7">V${i + 1} · ${nf(vArea(p), 2)} ha</text>`);
+        out.push(`<text x="${cx + CW / 2}" y="${cy + 29}" font-size="${c.l.length > 12 ? 9.5 : 11}" font-weight="700" text-anchor="middle" fill="${tc}">${esc(c.l)}</text>`);
+        if (c.s) out.push(`<text x="${cx + CW / 2}" y="${cy + 42}" font-size="9" text-anchor="middle" fill="${tc}" opacity=".85">${esc(c.s)}</text>`);
+      }
+    });
+    const rowsN = Math.ceil(ps.length / cols); y += rowsN * (maxH + GAP) + 6;
+  }
+  // légende
+  y += 4;
+  out.push(`<line x1="${M}" x2="${W - M}" y1="${y}" y2="${y + 0}" stroke="#d5d1bf"/>`);
+  y += 22; let lx = M, ly = y;
+  L.legend.forEach(it => {
+    const w = 30 + it.t.length * 6.6;
+    if (lx + w > W - M) { lx = M; ly += 24; }
+    out.push(`<rect x="${lx}" y="${ly - 11}" width="14" height="14" rx="4" fill="${it.c}"/>`);
+    out.push(`<text x="${lx + 21}" y="${ly}" font-size="12" fill="#2b3a31">${esc(it.t)}</text>`);
+    lx += w + 12;
+  });
+  const H = ly + M;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${FONT}"><rect width="${W}" height="${H}" fill="#ffffff"/>${out.join('')}</svg>`;
+  return { svg, W, H, L };
+}
+function svgToPng(svg, W, H, scale = 2) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? res(b) : rej(new Error('png')), 'image/png');
+    };
+    img.onerror = () => rej(new Error('svg'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+function download(name, blobOrText, type = 'text/plain') {
+  const b = blobOrText instanceof Blob ? blobOrText : new Blob([blobOrText], { type });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function csv(rows) { return '﻿' + rows.map(r => r.map(c => { c = c ?? ''; c = String(c); return /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';')).join('\r\n'); }
+const csvNum = v => (v === null || v === undefined || v === '') ? '' : String(v).replace('.', ',');
+
+/* ---------- alertes ---------- */
+function lastPassMap(type, match, asOf) {
+  const last = {};
+  S.records.filter(r => r.type === type && r.date <= asOf && matchRec(r, match)).sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => targetsOf(r).forEach(t => { last[t.key] = r.date; }));
+  return last;
+}
+function programStatus(pg, asOf = today()) {
+  const md = asOf.slice(5);
+  if (pg.from && pg.to && !(pg.from <= pg.to ? (md >= pg.from && md <= pg.to) : (md >= pg.from || md <= pg.to))) return null;
+  const y = +asOf.slice(0, 4);
+  let winStart = pg.from ? `${y}-${pg.from}` : '0000-00-00'; if (pg.from && winStart > asOf) winStart = `${y - 1}-${pg.from}`;
+  const base = [winStart, pg.created || '0000-00-00'].sort().pop();
+  const last = lastPassMap(pg.type, pg.match, asOf);
+  const late = [];
+  for (const v of allVannes()) {
+    const ref = [last[v.key] || '0000-00-00', base].sort().pop();
+    const days = diffDays(asOf, ref);
+    if (days >= pg.every) late.push({ ...v, days, never: !last[v.key] });
+  }
+  return { late, area: sum(late.map(v => v.a)), total: S.parcels.length ? allVannes().length : 0, maxDays: Math.max(0, ...late.map(v => v.days)) };
+}
+function computeAlerts() {
+  const A = []; const t = today(); const st = S.settings;
+  if (!S.parcels.length) { A.push({ lv: 'info', t: 'Structure à créer', x: 'Définis tes exploitations, parcelles et vannes pour commencer la saisie.', go: '#params', gl: 'Ouvrir Paramètres' }); return A; }
+  const tr = totalArea();
+  if (Math.abs(tr - st.target) > 0.05) A.push({ lv: 'warn', t: `Surface saisie ≠ objectif (${nf(tr, 2)} ha vs ${nf(st.target, 2)} ha)`, x: 'Vérifie les surfaces des parcelles.', go: '#params', gl: 'Corriger' });
+  const todays = S.records.filter(r => r.date === t);
+  const nowH = new Date().toTimeString().slice(0, 5);
+  if (!todays.length) A.push({ lv: nowH >= st.remindTime ? 'danger' : 'warn', t: 'Aucune saisie aujourd’hui', x: 'Le journal du jour est vide.', go: '#saisie', gl: 'Saisir maintenant' });
+  const lastRec = S.records.length ? S.records.map(r => r.date).sort().pop() : null;
+  if (lastRec && diffDays(t, lastRec) >= 3 && todays.length === 0) A.push({ lv: 'warn', t: `Dernière saisie il y a ${diffDays(t, lastRec)} jours`, x: `Dernier enregistrement : ${fmtD(lastRec)}.`, go: '#saisie', gl: 'Rattraper' });
+  // DAR
+  const dm = darMap(t); const nd = Object.keys(dm).length;
+  if (nd) {
+    const maxU = Object.values(dm).map(d => d.until).sort().pop();
+    A.push({ lv: inHarvest(t) ? 'danger' : 'info', t: `${nd} vannes sous DAR`, x: `Pas de récolte avant le ${fmtD(maxU)} au plus tard.`, go: '#carte:dar', gl: 'Voir la carte DAR' });
+  }
+  // programmes
+  for (const pg of S.programs.filter(p => p.on !== false)) {
+    const s = programStatus(pg, t); if (!s || !s.late.length) continue;
+    A.push({ lv: s.maxDays > pg.every * 1.5 ? 'danger' : 'warn', t: `${pg.label} : ${s.late.length} vannes en retard`, x: `${nf(s.area, 1)} ha · intervalle ${pg.every} j · retard max ${s.maxDays} j.`, go: `#carte:since:${pg.type}:${encodeURIComponent(pg.match || '')}`, gl: 'Voir sur la carte', go2: `#saisie:${pg.type}`, gl2: 'Saisir' });
+  }
+  // météo
+  const mt = metDay(t);
+  if (Object.keys(S.meteo).length && !mt) A.push({ lv: 'info', t: 'Météo du jour non saisie', x: 'Renseigne T° max/min et humidité (ou importe-les).', go: '#suivi', gl: 'Météo' });
+  const fut = [0, 1, 2, 3].map(i => addDays(t, i)).map(d => ({ d, m: metDay(d) })).filter(x => x.m);
+  const fr = fut.filter(x => x.m.tmin != null && x.m.tmin <= st.frost);
+  if (fr.length) A.push({ lv: 'danger', t: `Risque de gel : ${nf(Math.min(...fr.map(x => x.m.tmin)), 1)} °C`, x: `Dates : ${fr.map(x => fmtDM(x.d)).join(', ')}.`, go: '#suivi', gl: 'Météo' });
+  const ht = fut.filter(x => x.m.tmax != null && x.m.tmax >= st.heat);
+  if (ht.length) A.push({ lv: 'warn', t: `Forte chaleur : ${nf(Math.max(...ht.map(x => x.m.tmax)), 1)} °C`, x: `Dates : ${ht.map(x => fmtDM(x.d)).join(', ')} — adapter l’irrigation.`, go: '#suivi', gl: 'Météo' });
+  const last2 = [addDays(t, -1), t].map(metDay);
+  if (last2.every(m => m && m.hum != null && m.hum >= st.humRisk && tmoy(m) != null && tmoy(m) >= 12 && tmoy(m) <= 28))
+    A.push({ lv: 'warn', t: 'Humidité élevée 2 jours de suite', x: `HR ≥ ${st.humRisk} % avec températures douces : conditions favorables aux maladies foliaires.`, go: '#saisie:traitement', gl: 'Planifier traitement' });
+  // brix
+  if (st.brixEvery > 0 && S.roots.length) {
+    const lr = S.roots.map(r => r.date).sort().pop(); const dd = diffDays(t, lr);
+    if (dd >= st.brixEvery) A.push({ lv: 'info', t: `Mesure Brix / yeux : dernière il y a ${dd} j`, x: 'Programme une nouvelle mesure de réserves.', go: '#suivi:racines', gl: 'Saisir Brix' });
+  }
+  // changement de stade
+  const ns = nextStage(t);
+  if (ns && ns.days <= 10) A.push({ lv: 'info', t: `${ns.st.name} dans ${ns.days} jour${ns.days > 1 ? 's' : ''}`, x: `Début le ${fmtD(ns.date)}.`, go: '#params', gl: 'Calendrier' });
+  const rk = { danger: 0, warn: 1, info: 2, ok: 3 }; A.sort((a, b) => rk[a.lv] - rk[b.lv]);
+  return A;
+}
+</script>
+<script>'use strict';
+/* =====================================================================
+   GRAPHIQUES (SVG maison, sans dépendance) + statistiques
+   ===================================================================== */
+function niceScale(min, max, n = 5) {
+  if (!isFinite(min) || !isFinite(max)) { min = 0; max = 1; }
+  if (min === max) { max = min + 1; }
+  const span = max - min, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0))), nm = step0 / mag;
+  const step = (nm < 1.5 ? 1 : nm < 3 ? 2 : nm < 7 ? 5 : 10) * mag;
+  return { lo: Math.floor(min / step + 1e-9) * step, hi: Math.ceil(max / step - 1e-9) * step, step };
+}
+function ticksOf(sc) { const t = []; for (let v = sc.lo; v <= sc.hi + sc.step / 2; v += sc.step) t.push(+v.toFixed(6)); return t; }
+
+/* ---------- séries disponibles pour l'analyse ---------- */
+const SERIES = {
+  tmax: { label: 'T° max', unit: '°C', color: '#e4572e', kind: 'daily' },
+  tmin: { label: 'T° min', unit: '°C', color: '#2a7cc0', kind: 'daily' },
+  tmoy: { label: 'T° moyenne', unit: '°C', color: '#f2a541', kind: 'daily' },
+  hum: { label: 'Humidité (HR)', unit: '%', color: '#00a38c', kind: 'daily' },
+  rain: { label: 'Pluie', unit: 'mm', color: '#5aa9e6', kind: 'daily', bar: 1 },
+  et0: { label: 'ET0', unit: 'mm', color: '#8d6e63', kind: 'daily' },
+  brix: { label: 'Brix', unit: '°Bx', color: '#7c4dbd', kind: 'point' },
+  yeux: { label: 'Nombre d’yeux', unit: 'yeux', color: '#d1495b', kind: 'point' },
+  irrig: { label: 'Irrigation (h/vanne)', unit: 'h', color: '#1e88c9', kind: 'daily' },
+  recolte: { label: 'Récolte', unit: 'kg', color: '#2f8f4e', kind: 'daily', bar: 1 },
+  uf_n: { label: 'Azote apporté (UF N/ha)', unit: 'kg N/ha', color: '#00796b', kind: 'daily', bar: 1 }
+};
+function seriesData(id, from, to) {
+  const out = [];
+  if (['tmax', 'tmin', 'tmoy', 'hum', 'rain', 'et0'].includes(id)) {
+    for (const d of Object.keys(S.meteo).sort()) {
+      if (d < from || d > to) continue; const m = S.meteo[d];
+      const v = id === 'tmoy' ? tmoy(m) : m[id]; if (v != null) out.push([d, v]);
+    }
+  } else if (id === 'brix' || id === 'yeux') {
+    const g = {};
+    S.roots.forEach(r => { if (r.date >= from && r.date <= to && r[id] != null && r[id] !== '') (g[r.date] = g[r.date] || []).push(+r[id]); });
+    Object.keys(g).sort().forEach(d => out.push([d, mean(g[d])]));
+  } else if (id === 'irrig') {
+    const g = {};
+    S.records.filter(r => r.type === 'irrigation' && r.date >= from && r.date <= to && +r.d.heures > 0).forEach(r => { const n = targetsOf(r).length || 1; g[r.date] = g[r.date] || [0, 0]; g[r.date][0] += r.d.heures * n; g[r.date][1] += n; });
+    Object.keys(g).sort().forEach(d => out.push([d, g[d][0] / g[d][1]]));
+  } else if (id === 'recolte') {
+    const g = {}; S.records.filter(r => r.type === 'recolte' && r.date >= from && r.date <= to).forEach(r => { g[r.date] = (g[r.date] || 0) + (+r.d.kg || 0); });
+    Object.keys(g).sort().forEach(d => out.push([d, g[d]]));
+  } else if (id === 'uf_n') {
+    const g = {};
+    S.records.filter(r => (r.type === 'fertigation' || r.type === 'engrais') && r.date >= from && r.date <= to && +r.d.n > 0).forEach(r => { g[r.date] = (g[r.date] || 0) + (+r.d.kgha || 0) * (+r.d.n) / 100; });
+    Object.keys(g).sort().forEach(d => out.push([d, g[d]]));
+  }
+  return out;
+}
+
+/* ---------- corrélation ---------- */
+function pearson(pairs) {
+  const n = pairs.length; if (n < 3) return null;
+  const mx = mean(pairs.map(p => p[0])), my = mean(pairs.map(p => p[1]));
+  let sxy = 0, sxx = 0, syy = 0;
+  pairs.forEach(([x, y]) => { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; });
+  if (!sxx || !syy) return null;
+  const r = sxy / Math.sqrt(sxx * syy);
+  const slope = sxy / sxx, icpt = my - slope * mx;
+  return { r, n, slope, icpt };
+}
+function corrPairs(aId, bId, from, to, win = 7) {
+  const A = seriesData(aId, addDays(from, -win), to), B = seriesData(bId, addDays(from, -win), to);
+  const pointA = A.length <= B.length;
+  const anchor = pointA ? A : B, other = pointA ? B : A, oId = pointA ? bId : aId;
+  const oMap = Object.fromEntries(other);
+  const pairs = [];
+  for (const [d, v] of anchor) {
+    if (d < from) continue;
+    let ov = null;
+    if (SERIES[oId].kind === 'daily') {
+      const vals = []; for (let i = 0; i < win; i++) { const x = oMap[addDays(d, -i)]; if (x != null) vals.push(x); }
+      if (vals.length >= Math.max(1, Math.ceil(win / 2))) ov = mean(vals);
+    } else {
+      const vals = []; for (let i = -3; i <= 3; i++) { const x = oMap[addDays(d, i)]; if (x != null) vals.push(x); }
+      if (vals.length) ov = mean(vals);
+    }
+    if (ov != null) pairs.push(pointA ? [v, ov] : [ov, v]);
+  }
+  return pairs;
+}
+function rWords(r, n) {
+  if (r == null) return 'Pas assez de points communs (min. 3).';
+  const a = Math.abs(r), s = a >= .7 ? 'forte' : a >= .4 ? 'moyenne' : a >= .2 ? 'faible' : 'quasi nulle';
+  return `Corrélation ${s}${a >= .2 ? (r > 0 ? ' positive (les deux montent ensemble)' : ' négative (l’un monte quand l’autre baisse)') : ''}${n < 8 ? ' — ⚠ peu de points (' + n + '), à confirmer avec plus de mesures' : ''}.`;
+}
+
+/* ---------- graphique temporel ---------- */
+function drawChart(el, o) {
+  const { series, from, to, bands = [] } = o;
+  const W = 900, H = o.h || 320, ml = 50, mr = series.some(s => s.axis === 1) ? 52 : 18, mt = 26, mb = 36;
+  const days = Math.max(1, diffDays(to, from));
+  const X = d => ml + (diffDays(d, from) / days) * (W - ml - mr);
+  const sc = [0, 1].map(ax => {
+    const vs = series.filter(s => (s.axis || 0) === ax).flatMap(s => s.data.filter(p => p[0] >= from && p[0] <= to).map(p => p[1]));
+    if (!vs.length) return null;
+    let mn = Math.min(...vs), mx = Math.max(...vs); if (series.some(s => (s.axis || 0) === ax && s.bar)) mn = Math.min(mn, 0);
+    return niceScale(mn, mx);
+  });
+  const Y = (v, ax) => { const s = sc[ax] || { lo: 0, hi: 1 }; return mt + (1 - (v - s.lo) / (s.hi - s.lo)) * (H - mt - mb); };
+  let g = '';
+  bands.forEach(b => {
+    const f = b.from < from ? from : b.from, t = b.to > to ? to : b.to; if (f > t) return;
+    const x1 = X(f), x2 = X(t);
+    g += `<rect x="${x1}" y="${mt}" width="${Math.max(1, x2 - x1)}" height="${H - mt - mb}" fill="${b.color}" opacity=".13"/>`;
+    if (x2 - x1 > 70) g += `<text x="${(x1 + x2) / 2}" y="${mt - 8}" font-size="10.5" text-anchor="middle" fill="${b.color}" font-weight="700">${esc(b.name)}</text>`;
+  });
+  if (sc[0]) ticksOf(sc[0]).forEach(v => { const y = Y(v, 0); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" stroke="#e9e6d9"/><text x="${ml - 8}" y="${y + 4}" font-size="11" fill="#6a7a70" text-anchor="end">${nf(v, 1)}</text>`; });
+  if (sc[1]) ticksOf(sc[1]).forEach(v => { const y = Y(v, 1); g += `<text x="${W - mr + 8}" y="${y + 4}" font-size="11" fill="#6a7a70">${nf(v, 1)}</text>`; });
+  // axe X
+  const step = days <= 45 ? 7 : days <= 130 ? 14 : 0;
+  if (step) { for (let i = 0; i <= days; i += step) { const d = addDays(from, i); g += `<text x="${X(d)}" y="${H - 14}" font-size="11" fill="#6a7a70" text-anchor="middle">${fmtDM(d)}</text>`; } }
+  else {
+    let d = parseD(from); d = new Date(d.getFullYear(), d.getMonth() + 1, 1); const every = days > 500 ? 3 : days > 260 ? 2 : 1;
+    let k = 0; while (ymd(d) <= to) { if (k % every === 0) g += `<line x1="${X(ymd(d))}" x2="${X(ymd(d))}" y1="${mt}" y2="${H - mb}" stroke="#eeebdf"/><text x="${X(ymd(d))}" y="${H - 14}" font-size="11" fill="#6a7a70" text-anchor="middle">${MONTHS[d.getMonth()]}${d.getMonth() === 0 ? ' ' + d.getFullYear() : ''}</text>`; d = new Date(d.getFullYear(), d.getMonth() + 1, 1); k++; }
+  }
+  const td = today(); if (td >= from && td <= to) g += `<line x1="${X(td)}" x2="${X(td)}" y1="${mt}" y2="${H - mb}" stroke="#6b3fa0" stroke-dasharray="4 3"/><text x="${X(td)}" y="${H - mb + 24}" font-size="10" fill="#6b3fa0" text-anchor="middle" font-weight="700"></text>`;
+  series.forEach(s => {
+    const ax = s.axis || 0; const pts = s.data.filter(p => p[0] >= from && p[0] <= to); if (!pts.length) return;
+    if (s.bar) {
+      const bw = Math.max(2, Math.min(18, (W - ml - mr) / days * 0.7));
+      pts.forEach(p => { const y = Y(p[1], ax), y0 = Y(0, ax); g += `<rect x="${X(p[0]) - bw / 2}" y="${Math.min(y, y0)}" width="${bw}" height="${Math.abs(y0 - y)}" rx="2" fill="${s.color}" opacity=".78"/>`; });
+    } else if (s.dots) {
+      if (pts.length > 1) g += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1], ax).toFixed(1)).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-dasharray="5 4" opacity=".6"/>`;
+      pts.forEach(p => { g += `<circle cx="${X(p[0])}" cy="${Y(p[1], ax)}" r="5.5" fill="${s.color}" stroke="#fff" stroke-width="2"/>`; });
+    } else {
+      g += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1], ax).toFixed(1)).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+      if (pts.length < 60) pts.forEach(p => { g += `<circle cx="${X(p[0])}" cy="${Y(p[1], ax)}" r="3" fill="#fff" stroke="${s.color}" stroke-width="2"/>`; });
+    }
+  });
+  if (!sc[0] && !sc[1]) g += `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#8a978f" font-size="14">Aucune donnée sur cette période</text>`;
+  const leg = series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}${s.unit ? ' (' + esc(s.unit) + ')' : ''}${s.axis === 1 ? ' — axe droit' : ''}</span>`).join('');
+  el.classList.add('chart');
+  el.innerHTML = `<div class="legend" style="margin-bottom:8px">${leg}</div><svg viewBox="0 0 ${W} ${H}" font-family="${FONT}">${g}<line class="gl" x1="0" x2="0" y1="${mt}" y2="${H - mb}" stroke="#14241b" stroke-opacity=".35" style="display:none"/><rect class="hit" x="${ml}" y="${mt}" width="${W - ml - mr}" height="${H - mt - mb}" fill="transparent"/></svg><div class="tip"></div>`;
+  const svg = $('svg', el), tip = $('.tip', el), gl = $('.gl', el);
+  const maps = series.map(s => ({ s, m: Object.fromEntries(s.data) }));
+  const move = e => {
+    const r = svg.getBoundingClientRect(); const cx = (e.touches ? e.touches[0].clientX : e.clientX);
+    const xs = (cx - r.left) / r.width * W; const di = Math.round((xs - ml) / (W - ml - mr) * days);
+    if (di < 0 || di > days) { tip.style.display = 'none'; gl.style.display = 'none'; return; }
+    const d = addDays(from, di);
+    const rows = maps.map(({ s, m }) => { let v = m[d]; if (v == null && s.dots) for (let k = 1; k <= 2 && v == null; k++) v = m[addDays(d, k)] ?? m[addDays(d, -k)]; return v == null ? '' : `<div><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${s.color};margin-right:6px"></i>${esc(s.name)} : <b>${nf(v, 1)}</b> ${esc(s.unit || '')}</div>`; }).join('');
+    gl.setAttribute('x1', X(d)); gl.setAttribute('x2', X(d)); gl.style.display = '';
+    const st = stageOn(d);
+    tip.innerHTML = `<b>${fmtD(d)}</b>${st ? ' · ' + esc(st.name) : ''}${rows || '<div style="opacity:.7">—</div>'}`;
+    tip.style.display = 'block'; tip.style.left = Math.min(Math.max(80, cx - el.getBoundingClientRect().left), el.clientWidth - 80) + 'px'; tip.style.top = (e.touches ? 40 : (e.clientY - el.getBoundingClientRect().top - 12)) + 'px';
+  };
+  const hit = $('.hit', el); hit.addEventListener('mousemove', move); hit.addEventListener('touchmove', move, { passive: true }); hit.addEventListener('touchstart', move, { passive: true });
+  hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; gl.style.display = 'none'; });
+}
+
+/* ---------- nuage de points ---------- */
+function drawScatter(el, pairs, xl, yl, color = '#7c4dbd') {
+  const W = 460, H = 320, ml = 52, mr = 18, mt = 16, mb = 44;
+  if (pairs.length < 2) { el.innerHTML = '<div class="empty">Pas assez de points communs pour tracer le nuage.</div>'; return; }
+  const xs = pairs.map(p => p[0]), ys = pairs.map(p => p[1]);
+  const sx = niceScale(Math.min(...xs), Math.max(...xs)), sy = niceScale(Math.min(...ys), Math.max(...ys));
+  const X = v => ml + (v - sx.lo) / (sx.hi - sx.lo) * (W - ml - mr), Y = v => mt + (1 - (v - sy.lo) / (sy.hi - sy.lo)) * (H - mt - mb);
+  let g = '';
+  ticksOf(sy).forEach(v => g += `<line x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e9e6d9"/><text x="${ml - 8}" y="${Y(v) + 4}" font-size="11" fill="#6a7a70" text-anchor="end">${nf(v, 1)}</text>`);
+  ticksOf(sx).forEach(v => g += `<text x="${X(v)}" y="${H - mb + 16}" font-size="11" fill="#6a7a70" text-anchor="middle">${nf(v, 1)}</text>`);
+  const pr = pearson(pairs);
+  if (pr) g += `<line x1="${X(sx.lo)}" y1="${Y(pr.icpt + pr.slope * sx.lo)}" x2="${X(sx.hi)}" y2="${Y(pr.icpt + pr.slope * sx.hi)}" stroke="${color}" stroke-width="2" stroke-dasharray="6 4" opacity=".7"/>`;
+  pairs.forEach(p => g += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="6" fill="${color}" fill-opacity=".75" stroke="#fff" stroke-width="2"/>`);
+  g += `<text x="${(ml + W - mr) / 2}" y="${H - 6}" font-size="12" fill="#2b3a31" text-anchor="middle" font-weight="600">${esc(xl)}</text>`;
+  g += `<text transform="translate(14 ${(mt + H - mb) / 2}) rotate(-90)" font-size="12" fill="#2b3a31" text-anchor="middle" font-weight="600">${esc(yl)}</text>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-family="${FONT}" style="width:100%;height:auto">${g}</svg>`;
+}
+
+/* ---------- barres groupées ---------- */
+function drawBars(el, groups, unit = '') {
+  const W = 700, H = 280, ml = 50, mr = 10, mt = 14, mb = 40;
+  const all = groups.flatMap(g => g.bars.map(b => b.v)); if (!all.length || Math.max(...all) <= 0) { el.innerHTML = '<div class="empty">Aucune donnée.</div>'; return; }
+  const sc = niceScale(0, Math.max(...all)); const Y = v => mt + (1 - (v - sc.lo) / (sc.hi - sc.lo)) * (H - mt - mb);
+  const gw = (W - ml - mr) / groups.length; let g = '';
+  ticksOf(sc).forEach(v => g += `<line x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e9e6d9"/><text x="${ml - 8}" y="${Y(v) + 4}" font-size="11" fill="#6a7a70" text-anchor="end">${nf(v, 0)}</text>`);
+  groups.forEach((gr, i) => {
+    const bw = Math.min(46, gw / (gr.bars.length + 1)); const x0 = ml + i * gw + (gw - bw * gr.bars.length) / 2;
+    gr.bars.forEach((b, j) => { g += `<rect x="${x0 + j * bw + 2}" y="${Y(b.v)}" width="${bw - 4}" height="${Math.max(0, Y(0) - Y(b.v))}" rx="5" fill="${b.color}"/>`; if (b.v > 0) g += `<text x="${x0 + j * bw + bw / 2}" y="${Y(b.v) - 5}" font-size="10.5" text-anchor="middle" fill="#2b3a31" font-weight="700">${nf(b.v, 0)}</text>`; });
+    g += `<text x="${ml + i * gw + gw / 2}" y="${H - 18}" font-size="12.5" text-anchor="middle" fill="#2b3a31" font-weight="700">${esc(gr.label)}</text>`;
+  });
+  const names = [...new Map(groups.flatMap(g => g.bars).map(b => [b.name, b.color]))];
+  el.innerHTML = `<div class="legend" style="margin-bottom:6px">${names.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}<span>(${esc(unit)})</span></div><svg viewBox="0 0 ${W} ${H}" font-family="${FONT}" style="width:100%;height:auto">${g}</svg>`;
+}
+
+/* ---------- frise annuelle des stades ---------- */
+function yearTimeline(date) {
+  const y = +date.slice(0, 4), W = 1000, H = 92, ml = 6, mr = 6;
+  const days = (new Date(y + 1, 0, 1) - new Date(y, 0, 1)) / 86400000;
+  const X = d => ml + (diffDays(d, `${y}-01-01`) / days) * (W - ml - mr);
+  let g = '';
+  const bands = stageBands(y, y).filter(b => b.to >= `${y}-01-01` && b.from <= `${y}-12-31`);
+  bands.forEach(b => {
+    const f = b.from < `${y}-01-01` ? `${y}-01-01` : b.from, t = b.to > `${y}-12-31` ? `${y}-12-31` : b.to;
+    const x1 = X(f), x2 = X(addDays(t, 1));
+    g += `<rect x="${x1}" y="30" width="${Math.max(1, x2 - x1 - 2)}" height="34" rx="9" fill="${b.color}"/>`;
+    if (x2 - x1 > 60) g += `<text x="${(x1 + x2) / 2}" y="51" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">${esc(trunc(b.name, Math.floor((x2 - x1) / 7.2)))}</text>`;
+  });
+  for (let m = 0; m < 12; m++) { const d = `${y}-${pad(m + 1)}-01`; g += `<text x="${X(d) + 3}" y="82" font-size="11" fill="#6a7a70">${MONTHS[m]}</text><line x1="${X(d)}" x2="${X(d)}" y1="66" y2="72" stroke="#c9c6b4"/>`; }
+  const tx = X(date);
+  g += `<line x1="${tx}" x2="${tx}" y1="22" y2="68" stroke="#6b3fa0" stroke-width="2.5"/><path d="M${tx - 7} 14 L${tx + 7} 14 L${tx} 24 Z" fill="#6b3fa0"/><text x="${Math.min(W - 60, Math.max(60, tx))}" y="10" font-size="11" font-weight="700" fill="#6b3fa0" text-anchor="middle">Aujourd’hui</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" font-family="${FONT}">${g}</svg>`;
+}
+</script>
+<script>'use strict';
+/* =====================================================================
+   PAGES + ACTIONS
+   ===================================================================== */
+const UI = {
+  page: 'home', date: today(), type: 'traitement', sel: {}, editId: null, vals: {}, repeatTo: '', note: '', jfilter: '',
+  range: { from: weekStart(today()), to: addDays(weekStart(today()), 6) },
+  map: { layer: 'traitement', match: '', stype: 'traitement', smatch: '' },
+  home: { type: 'traitement', win: 14 },
+  suivi: { tab: 'meteo', md: '', rid: '' },
+  an: { a: 'tmax', b: 'brix', win: 7, period: '365', year: new Date().getFullYear() },
+  year: new Date().getFullYear()
+};
+const ACT = {};
+const PAGES = {};
+const topbar = (t, sub, tools = '') => `<div class="top"><div><h2>${t}</h2><p>${sub || ''}</p></div><div class="tools">${tools}</div></div>`;
+const kpi = (l, v, s, c = '#e4f1de') => `<div class="kpi" style="--k:${c}"><small>${l}</small><b class="num">${v}</b><span>${s || '&nbsp;'}</span></div>`;
+const typePill = t => `<span class="ptag" style="--tc:${TYPES[t].color}">${ico(TYPES[t].icon)} ${TYPES[t].label}</span>`;
+const optList = (arr, sel) => arr.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(v) === String(sel) ? 'selected' : ''}>${esc(l)}</option>`; }).join('');
+const datalists = () => {
+  const prods = [...knownProducts().keys()];
+  return `<datalist id="dl-produits">${prods.map(p => `<option value="${esc(p)}">`).join('')}</datalist>` +
+    Object.entries(SUGGEST).map(([k, a]) => `<datalist id="dl-${k}">${a.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`).join('');
+};
+const years = () => {
+  const s = new Set([new Date().getFullYear(), new Date().getFullYear() + 1]);
+  S.records.forEach(r => s.add(+r.date.slice(0, 4))); S.roots.forEach(r => s.add(+r.date.slice(0, 4))); Object.keys(S.meteo).forEach(d => s.add(+d.slice(0, 4)));
+  return [...s].sort();
+};
+
+/* ---------- barre de période partagée ---------- */
+function rangeBar() {
+  const r = UI.range, w = isoWeek(r.from), t = today();
+  const isWeek = dow(r.from) === 0 && r.to === addDays(r.from, 6);
+  return `<div class="row" style="gap:8px">
+    <button class="btn sm sec" data-act="rshift" data-a="-7" title="Semaine précédente">${ico('chevL')}</button>
+    <span class="chip num" style="background:#fff">${isWeek ? 'Semaine ' + w.w + ' · ' : ''}${fmtDM(r.from)} → ${fmtD(r.to)}</span>
+    <button class="btn sm sec" data-act="rshift" data-a="7" title="Semaine suivante">${ico('chevR')}</button>
+    <div class="seg">
+      <button data-act="rpre" data-a="today">Aujourd’hui</button><button data-act="rpre" data-a="week">Cette semaine</button><button data-act="rpre" data-a="30">30 j</button><button data-act="rpre" data-a="year">Année ${UI.year}</button>
+    </div>
+    <input class="inp" type="date" style="width:auto" data-r="from" value="${r.from}"><span class="muted">→</span><input class="inp" type="date" style="width:auto" data-r="to" value="${r.to}">
+  </div>`;
+}
+ACT.rshift = el => { const n = +el.dataset.a; UI.range = { from: addDays(UI.range.from, n), to: addDays(UI.range.to, n) }; render(); };
+ACT.rpre = el => {
+  const t = today(), a = el.dataset.a;
+  if (a === 'today') UI.range = { from: t, to: t };
+  else if (a === 'week') UI.range = { from: weekStart(t), to: addDays(weekStart(t), 6) };
+  else if (a === '30') UI.range = { from: addDays(t, -29), to: t };
+  else UI.range = { from: `${UI.year}-01-01`, to: `${UI.year}-12-31` };
+  render();
+};
+document.addEventListener('change', e => {
+  const r = e.target.dataset && e.target.dataset.r; if (!r) return;
+  UI.range[r] = e.target.value || UI.range[r]; if (UI.range.from > UI.range.to) { if (r === 'from') UI.range.to = UI.range.from; else UI.range.from = UI.range.to; } render();
+});
+
+/* =====================================================================
+   ACCUEIL
+   ===================================================================== */
+function heroDeco() {
+  let g = ''; const xs = [40, 95, 150, 215, 270, 330, 385];
+  xs.forEach((x, i) => { const h = 60 + ((i * 53) % 90); g += `<rect x="${x}" y="${230 - h}" width="22" height="${h}" rx="11" fill="#5fae6b" opacity="${.5 + (i % 3) * .15}"/><ellipse cx="${x + 11}" cy="${230 - h - 4}" rx="12" ry="${22 + (i % 2) * 6}" fill="#9a6be0"/>`; });
+  return `<svg class="deco" viewBox="0 0 430 240" preserveAspectRatio="xMaxYMax slice"><rect x="0" y="228" width="430" height="12" fill="#c9a27a" opacity=".5"/>${g}</svg>`;
+}
+PAGES.home = {
+  render() {
+    const t = today(), st = stageOn(t), ns = nextStage(t);
+    const d = parseD(t);
+    if (!S.parcels.length) return `<div class="hero"><div class="k">Bienvenue</div><h2>Ton exploitation, <em>sous contrôle</em></h2><p>Commence par créer tes exploitations, parcelles et vannes : le reste (saisie, cartes, météo, rappels) se construit dessus.</p><div class="chips"><span>Objectif ${nf(S.settings.target, 1)} ha</span></div><div style="margin-top:20px"><button class="btn" style="background:#fff;color:var(--g800)" data-act="nav" data-a="#params">${ico('gear')} Créer la structure</button></div>${heroDeco()}</div>`;
+    const todays = S.records.filter(r => r.date === t), wk = S.records.filter(r => r.date >= weekStart(t) && r.date <= addDays(weekStart(t), 6));
+    const yr = S.records.filter(r => r.type === 'recolte' && r.date.startsWith(String(UI.year)));
+    const kg = sum(yr.map(r => +r.d.kg || 0));
+    const irr = S.records.filter(r => r.type === 'irrigation' && r.date > addDays(t, -7) && r.date <= t);
+    const irrH = sum(irr.map(r => (+r.d.heures || 0) * targetsOf(r).length)) / (totalVannes() || 1);
+    const rb = seriesData('brix', addDays(t, -400), t), lb = rb[rb.length - 1], pb = rb[rb.length - 2];
+    const mt = metDay(t);
+    const al = computeAlerts();
+    const win = UI.home.win, ty = UI.home.type;
+    const from = addDays(t, -win + 1), seen = new Set();
+    S.records.filter(r => r.type === ty && r.date >= from && r.date <= t).forEach(r => targetsOf(r).forEach(x => seen.add(x.key)));
+    const cov = S.sites.map(s => { const ps = S.parcels.filter(p => p.siteId === s.id); const A = sum(ps.map(p => p.area)); const a = sum(allVannes().filter(v => v.p.siteId === s.id && seen.has(v.key)).map(v => v.a)); return { s, A, a, pct: A ? a / A * 100 : 0 }; });
+    const totC = allVannes().filter(v => seen.has(v.key)).reduce((x, v) => x + v.a, 0);
+    const mini = buildMapSVG({ layer: 'since', from: t, to: t, opts: { type: ty }, cols: 4 });
+    const rec = [...S.records].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.ts || 0) - (a.ts || 0)).slice(0, 7);
+    const checklist = [
+      ['Journal du jour', todays.length > 0, todays.length ? todays.length + ' saisie(s)' : 'à saisir', '#saisie'],
+      ['Météo du jour', !!mt, mt ? `${nf(mt.tmax, 0)}° / ${nf(mt.tmin, 0)}°` : 'à saisir', '#suivi']
+    ];
+    return `${topbar(`${DAYS_L[dow(t)][0].toUpperCase() + DAYS_L[dow(t)].slice(1)} ${d.getDate()} ${MONTHS_L[d.getMonth()]}`, 'Vue d’ensemble de l’exploitation', `<div class="seg">${years().slice(-4).map(y => `<button class="${y === UI.year ? 'on' : ''}" data-act="year" data-a="${y}">${y}</button>`).join('')}</div>`)}
+    <div class="hero"><div class="k">Phase actuelle</div><h2>${st ? esc(st.name) : '—'}</h2>
+      <p>${ns ? `Prochaine étape : <b>${esc(ns.st.name)}</b> dans ${ns.days} jour${ns.days > 1 ? 's' : ''} (${fmtD(ns.date)})` : ''}</p>
+      <div class="chips"><span>${nf(totalArea(), 1)} ha</span><span>${S.parcels.length} parcelles</span><span>${totalVannes()} vannes</span><span>Semaine ${isoWeek(t).w}</span></div>${heroDeco()}</div>
+    <div class="card mt"><div class="row"><h3>Cycle cultural</h3><span class="sp"></span><button class="btn sm ghost" data-act="nav" data-a="#params">Modifier le calendrier</button></div>${yearTimeline(t)}</div>
+    <div class="kpis mt">
+      ${kpi('Saisies du jour', todays.length, `${wk.length} cette semaine`, '#e4f1de')}
+      ${kpi('Récolte ' + UI.year, nf(kg, 0) + ' kg', kg ? nf(kg / totalArea(), 0) + ' kg/ha' : 'aucune récolte saisie', '#dcf0e0')}
+      ${kpi('Irrigation 7 j', nf(irrH, 1) + ' h', 'par vanne en moyenne', '#d9ecf8')}
+      ${kpi('Brix (dernière mesure)', lb ? nf(lb[1], 1) + ' °Bx' : '—', lb ? fmtD(lb[0]) + (pb ? (lb[1] >= pb[1] ? ' · ▲ ' : ' · ▼ ') + nf(Math.abs(lb[1] - pb[1]), 1) : '') : 'pas encore de mesure', '#efe5fa')}
+      ${kpi('Météo du jour', mt && mt.tmax != null ? nf(mt.tmax, 0) + '° / ' + nf(mt.tmin, 0) + '°' : '—', mt ? 'HR ' + nf(mt.hum, 0) + ' % · pluie ' + nf(mt.rain, 1) + ' mm' : 'non saisie', '#fbe9d5')}
+    </div>
+    <div class="grid g-main mt">
+      <div class="card"><div class="row"><h3>Alertes & à faire</h3><span class="sp"></span><button class="btn sm ghost" data-act="nav" data-a="#rappels">Tout voir</button></div><div class="hint">Calculées en direct à partir de tes saisies</div>
+        ${al.length ? al.slice(0, 6).map(alertHTML).join('') : `<div class="al ok"><span class="ic">${ico('check')}</span><div><b>Tout est à jour</b><span>Aucune alerte en cours.</span></div></div>`}</div>
+      <div class="card"><h3>Aujourd’hui</h3><div class="hint">Check-list de saisie</div>
+        ${checklist.map(c => `<a href="${c[3]}" class="al ${c[1] ? 'ok' : 'warn'}" style="text-decoration:none;color:inherit;display:flex"><span class="ic">${ico(c[1] ? 'check' : 'warn')}</span><div><b>${c[0]}</b><span>${c[2]}</span></div></a>`).join('')}
+        <hr class="s"><h3 style="font-size:16px">Dernières saisies</h3>
+        ${rec.length ? rec.map(r => `<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="small muted num" style="width:48px">${fmtDM(r.date)}</span>${typePill(r.type)}<span class="small" style="flex:1;min-width:0">${esc(trunc(recSummary(r), 34))}</span></div>`).join('') : '<div class="empty small">Aucune saisie pour l’instant.</div>'}</div>
+    </div>
+    <div class="card mt"><div class="row"><h3>Couverture & dernier passage</h3><span class="sp"></span>
+      <select class="inp" style="width:auto" data-h="type">${optList(['traitement', 'irrigation', 'fertigation', 'engrais', 'desherbage'].map(k => [k, TYPES[k].label]), ty)}</select>
+      <select class="inp" style="width:auto" data-h="win">${optList([[7, '7 derniers jours'], [14, '14 derniers jours'], [30, '30 derniers jours']], win)}</select></div>
+      <div class="hint">Part de la surface ayant reçu au moins un passage de « ${TYPES[ty].label} » sur la fenêtre choisie.</div>
+      ${cov.map(c => `<div style="margin:10px 0"><div class="row"><b>${esc(c.s.name)}</b><span class="sp"></span><span class="num small">${nf(c.a, 1)} / ${nf(c.A, 1)} ha · <b>${nf(c.pct, 0)} %</b></span></div><div class="bar mt2"><i style="width:${c.pct}%"></i></div></div>`).join('')}
+      <div class="small muted">Total : ${nf(totC, 1)} ha couverts sur ${nf(totalArea(), 1)} ha (${nf(totalArea() ? totC / totalArea() * 100 : 0, 0)} %)</div>
+      <div class="mapwrap mt" style="box-shadow:none;border:1px solid var(--line);cursor:pointer" data-act="nav" data-a="#carte">${mini.svg}</div>
+      <div class="small muted mt2">Carte « jours depuis le dernier passage » — clique pour ouvrir les cartes détaillées.</div></div>`;
+  },
+  mount() {
+    $$('[data-h]').forEach(el => el.onchange = () => { UI.home[el.dataset.h] = el.dataset.h === 'win' ? +el.value : el.value; render(); });
+  }
+};
+ACT.year = el => { UI.year = +el.dataset.a; UI.an.year = UI.year; render(); };
+function alertHTML(a) {
+  const ic = { danger: 'warn', warn: 'warn', info: 'info', ok: 'check' }[a.lv];
+  return `<div class="al ${a.lv}"><span class="ic">${ico(ic)}</span><div><b>${esc(a.t)}</b><span>${esc(a.x || '')}</span>${a.go ? `<div class="acts"><button class="btn sm sec" data-act="nav" data-a="${a.go}">${esc(a.gl)}</button>${a.go2 ? `<button class="btn sm" data-act="nav" data-a="${a.go2}">${esc(a.gl2)}</button>` : ''}</div>` : ''}</div></div>`;
+}
+
+/* =====================================================================
+   SAISIE
+   ===================================================================== */
+function defaultVals(type) { return type === 'traitement' ? { unite: 'L/ha' } : {}; }
+function fieldsHTML() {
+  const v = UI.vals;
+  return FIELDS[UI.type].map(f => {
+    const val = v[f.k] ?? ''; const req = f.req ? ' *' : '';
+    if (f.t === 'select') return `<label class="f">${f.l}${req}<select data-f="${f.k}"><option value="">—</option>${optList(f.o, val)}</select></label>`;
+    if (f.t === 'level') { const o = OBS[v.cat]; return `<label class="f">${f.l}${req}<select data-f="niveau" ${o ? '' : 'disabled'}><option value="">—</option>${o ? o.levels.map(l => `<option value="${l[0]}" ${l[0] === val ? 'selected' : ''}>${l[1]}</option>`).join('') : ''}</select></label>`; }
+    const lab = (UI.type === 'observation' && f.k === 'valeur' && OBS[v.cat]) ? OBS[v.cat].value : f.l;
+    if (f.t === 'number') return `<label class="f">${lab}${req}<input type="number" step="any" inputmode="decimal" data-f="${f.k}" value="${esc(val)}"></label>`;
+    return `<label class="f">${f.l}${req}<input type="text" ${f.list ? `list="dl-${f.list}"` : ''} data-f="${f.k}" value="${esc(val)}" autocomplete="off"></label>`;
+  }).join('');
+}
+function pickerHTML() {
+  const col = TYPES[UI.type].color; let h = '';
+  for (const s of S.sites) {
+    const ps = S.parcels.filter(p => p.siteId === s.id); if (!ps.length) continue;
+    h += `<div class="site-h">${esc(s.name)} <small>${nf(sum(ps.map(p => p.area)), 1)} ha · ${ps.length} parcelles</small><span class="sp"></span><button class="btn sm ghost" data-act="sall" data-a="${s.id}">Tout / rien</button></div><div class="parcels">`;
+    ps.forEach(p => {
+      h += `<div class="pc" data-pc="${p.id}" style="--pcol:${col}"><div class="pc-h"><div><b>${esc(p.name)}</b> <small>${nf(p.area, 2)} ha</small></div><button data-act="pall" data-p="${p.id}">Tout</button></div><div class="vg">`;
+      for (let i = 0; i < p.nv; i++) h += `<button class="v" data-act="v" data-p="${p.id}" data-i="${i}">${i + 1}<small>${nf(vArea(p), 2)}</small></button>`;
+      h += `</div></div>`;
+    });
+    h += `</div>`;
+  }
+  return h || `<div class="empty">Aucune parcelle. <a href="#params">Crée la structure</a>.</div>`;
+}
+function selCount() { let n = 0, a = 0, np = 0; for (const [pid, arr] of Object.entries(UI.sel)) { const p = P(pid); if (!p || !arr.length) continue; np++; n += arr.length; a += arr.length * vArea(p); } return { n, a, np }; }
+function refreshSel() {
+  const dar = UI.type === 'recolte' ? darMap(UI.date) : {}; let bad = 0;
+  $$('.pc').forEach(pc => {
+    const p = P(pc.dataset.pc), arr = UI.sel[p.id] || []; pc.classList.toggle('has', arr.length > 0);
+    $$('.v', pc).forEach(b => { const i = +b.dataset.i; b.classList.toggle('on', arr.includes(i)); const d = dar[vkey(p, i)]; b.classList.toggle('bad', !!d); b.title = d ? `DAR jusqu’au ${fmtD(d.until)} (${d.produit})` : ''; if (d && arr.includes(i)) bad++; });
+  });
+  const c = selCount();
+  const sb = $('#sumbar'); if (sb) sb.innerHTML = `<div><small>Parcelles</small><b>${c.np}</b></div><div><small>Vannes</small><b>${c.n}</b></div><div><small>Surface</small><b>${nf(c.a, 2)} ha</b></div>${bad ? `<div style="color:#ffb3a7"><small>⚠ DAR</small><b>${bad} vanne(s)</b></div>` : ''}<span class="sp"></span><button class="btn sm sec" data-act="clearsel">Vider</button><button class="btn" style="background:var(--g400);color:var(--g950)" data-act="save-rec">${ico('check')} ${UI.editId ? 'Mettre à jour' : 'Enregistrer'}</button>`;
+}
+function weekStripHTML() {
+  const ws = weekStart(UI.date), t = today(); let h = `<button class="wk-nav" data-act="wk" data-a="-7" title="Semaine précédente">${ico('chevL')}</button>`;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i), types = [...new Set(S.records.filter(r => r.date === d).map(r => r.type))].slice(0, 5);
+    h += `<button class="wd ${d === UI.date ? 'on' : ''} ${d === t ? 'today' : ''}" data-act="day" data-a="${d}">${DAYS[i]}<b>${+d.slice(8)}</b><div class="dots">${types.map(x => `<i style="background:${TYPES[x].color}"></i>`).join('')}</div></button>`;
+  }
+  return h + `<button class="wk-nav" data-act="wk" data-a="7" title="Semaine suivante">${ico('chevR')}</button>`;
+}
+function journalRows() {
+  const { from, to } = UI.range;
+  return S.records.filter(r => r.date >= from && r.date <= to && (!UI.jfilter || r.type === UI.jfilter)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.ts || 0) - (a.ts || 0));
+}
+PAGES.saisie = {
+  render() {
+    const col = TYPES[UI.type].color, ws = weekStart(UI.date), w = isoWeek(UI.date);
+    const rows = journalRows();
+    const byType = {}; rows.forEach(r => { byType[r.type] = (byType[r.type] || 0) + 1; });
+    return `${topbar('Saisie du journal', `Semaine ${w.w} · ${DAYS_L[dow(UI.date)]} ${fmtD(UI.date)}`, `<button class="btn sec" data-act="nav" data-a="#carte">${ico('map')} Voir la carte</button>`)}
+    ${datalists()}
+    <div class="card">
+      <div class="week" id="wk">${weekStripHTML()}</div>
+      <div class="row" style="margin-bottom:14px"><label class="f" style="width:170px">Date<input type="date" data-f0="date" value="${UI.date}"></label>
+        ${UI.editId ? `<span class="chip on" style="background:var(--vio)">${ico('edit')} Modification en cours</span><button class="btn sm sec" data-act="cancel-edit">Annuler</button>` : ''}</div>
+      <div class="row" style="gap:8px;margin-bottom:16px">${Object.entries(TYPES).map(([k, t]) => `<button class="chip ${UI.type === k ? 'on' : ''}" style="${UI.type === k ? `background:${t.color}` : ''}" data-act="type" data-a="${k}" ${UI.editId ? 'disabled' : ''}>${ico(t.icon)} ${t.label}</button>`).join('')}</div>
+      <div class="fields" id="ffields">${fieldsHTML()}</div>
+      <div class="fields mt2"><label class="f">Note (facultatif)<input type="text" data-f0="note" value="${esc(UI.note)}"></label>
+        ${UI.editId ? '' : `<label class="f">Répéter chaque jour jusqu’au (facultatif)<input type="date" data-f0="repeatTo" value="${UI.repeatTo}" min="${UI.date}"></label>`}</div>
+      <div class="hint mt2" style="margin-bottom:0">Choisis les vannes concernées ci-dessous — chaque vanne = parcelle ÷ nombre de vannes.</div>
+      <div id="picker">${pickerHTML()}</div>
+      <div class="sumbar" id="sumbar"></div>
+    </div>
+    <div class="card mt"><div class="row"><h3>Journal</h3><span class="sp"></span>
+        <select class="inp" style="width:auto" data-jf>${optList([['', 'Tous les types'], ...Object.entries(TYPES).map(([k, t]) => [k, t.label])], UI.jfilter)}</select></div>
+      <div class="mt2">${rangeBar()}</div>
+      <div class="row mt2 small muted">${Object.entries(byType).map(([k, n]) => `${typePill(k)} ${n}`).join(' &nbsp; ') || 'Aucune saisie sur la période.'}</div>
+      <div class="row mt2"><button class="btn sm sec" data-act="exp-journal">${ico('download')} Journal (Excel/CSV)</button><button class="btn sm sec" data-act="exp-vannes">${ico('download')} Détail par vanne (CSV)</button><button class="btn sm vio" data-act="report">${ico('print')} Rapport imprimable / PDF</button></div>
+      <div class="scroll mt2">${rows.length ? `<table class="t"><thead><tr><th>Date</th><th>Type</th><th>Détail</th><th>Parcelles / vannes</th><th>Surface</th><th></th></tr></thead><tbody>
+        ${rows.map(r => `<tr><td class="num" style="white-space:nowrap">${fmtD(r.date)}</td><td>${typePill(r.type)}</td><td>${esc(recSummary(r))}${r.note ? `<div class="small muted">${esc(r.note)}</div>` : ''}</td><td class="small">${esc(targetsLabel(r))}</td><td class="num">${nf(recArea(r), 2)} ha</td>
+        <td style="white-space:nowrap"><button class="btn sm ghost" data-act="edit-rec" data-a="${r.id}" title="Modifier">${ico('edit')}</button><button class="btn sm ghost" data-act="dup-rec" data-a="${r.id}" title="Dupliquer">${ico('copy')}</button><button class="btn sm ghost" data-act="del-rec" data-a="${r.id}" title="Supprimer">${ico('trash')}</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Rien à afficher pour cette période.</div>'}</div>
+    </div>`;
+  },
+  mount() {
+    refreshSel();
+    $$('[data-jf]').forEach(el => el.onchange = () => { UI.jfilter = el.value; render(); });
+    $$('[data-f0]').forEach(el => el.onchange = () => {
+      const k = el.dataset.f0; UI[k] = el.value;
+      if (k === 'date') { if (!UI.date) UI.date = today(); render(); }
+    });
+  }
+};
+document.addEventListener('input', e => {
+  const k = e.target.dataset && e.target.dataset.f; if (!k || UI.page !== 'saisie') return;
+  UI.vals[k] = e.target.value;
+});
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.f; if (!k || UI.page !== 'saisie') return;
+  UI.vals[k] = e.target.value;
+  if (k === 'cat') { UI.vals.niveau = ''; $('#ffields').innerHTML = fieldsHTML(); }
+  if (k === 'produit') {
+    const known = knownProducts().get(e.target.value.trim());
+    if (known) { const keys = ['famille', 'dose', 'unite', 'dar', 'bouillie', 'cible', 'kgha', 'n', 'p', 'kk', 'ec', 'ph']; let filled = false; keys.forEach(x => { if (known.d[x] != null && (UI.vals[x] === undefined || UI.vals[x] === '' || x === 'unite') && FIELDS[UI.type].some(f => f.k === x)) { UI.vals[x] = String(known.d[x]); filled = true; } }); if (filled) { $('#ffields').innerHTML = fieldsHTML(); toast('Valeurs habituelles du produit reprises', 'ok'); } }
+  }
+});
+ACT.day = el => { UI.date = el.dataset.a; if (UI.repeatTo && UI.repeatTo < UI.date) UI.repeatTo = ''; render(); };
+ACT.wk = el => { UI.date = addDays(UI.date, +el.dataset.a); render(); };
+ACT.type = el => { UI.type = el.dataset.a; UI.vals = defaultVals(UI.type); render(); };
+ACT.v = el => {
+  const pid = el.dataset.p, i = +el.dataset.i; const a = UI.sel[pid] = UI.sel[pid] || [];
+  const k = a.indexOf(i); if (k >= 0) a.splice(k, 1); else a.push(i); refreshSel();
+};
+ACT.pall = el => { const p = P(el.dataset.p), a = UI.sel[p.id] || []; UI.sel[p.id] = a.length === p.nv ? [] : Array.from({ length: p.nv }, (_, i) => i); refreshSel(); };
+ACT.sall = el => {
+  const ps = S.parcels.filter(p => p.siteId === el.dataset.a); const all = ps.every(p => (UI.sel[p.id] || []).length === p.nv);
+  ps.forEach(p => UI.sel[p.id] = all ? [] : Array.from({ length: p.nv }, (_, i) => i)); refreshSel();
+};
+ACT.clearsel = () => { UI.sel = {}; refreshSel(); };
+ACT['cancel-edit'] = () => { UI.editId = null; UI.vals = defaultVals(UI.type); UI.sel = {}; UI.note = ''; render(); };
+ACT['save-rec'] = async () => {
+  const type = UI.type, d = {};
+  for (const f of FIELDS[type]) {
+    let v = UI.vals[f.k]; v = f.t === 'number' ? num(v) : (v || '').toString().trim();
+    if (f.req && (v === null || v === '')) { toast(`Champ requis : ${f.l}`, 'err'); return; }
+    if (v !== null && v !== '') d[f.k] = v;
+  }
+  const t = {}; for (const [pid, arr] of Object.entries(UI.sel)) if (arr.length) t[pid] = [...arr].sort((a, b) => a - b);
+  if (!Object.keys(t).length) { toast('Sélectionne au moins une vanne', 'err'); return; }
+  if (type === 'recolte') {
+    const dm = darMap(UI.date); const bad = targetsOf({ t }).filter(x => dm[x.key]);
+    if (bad.length && !(await confirmBox(`⚠ ${bad.length} vanne(s) sont sous délai avant récolte (DAR) à cette date. Enregistrer quand même ?`, 'Enregistrer quand même'))) return;
+  }
+  if (UI.editId) {
+    const r = S.records.find(x => x.id === UI.editId); Object.assign(r, { date: UI.date, d, t, note: UI.note });
+    UI.editId = null; toast('Saisie mise à jour', 'ok');
+  } else {
+    const dates = [UI.date]; if (UI.repeatTo && UI.repeatTo > UI.date) { let x = UI.date; while (x < UI.repeatTo && dates.length < 92) { x = addDays(x, 1); dates.push(x); } }
+    dates.forEach((dt, k) => S.records.push({ id: uid(), date: dt, type, d: { ...d }, t: JSON.parse(JSON.stringify(t)), note: UI.note, ts: Date.now() + k }));
+    toast(dates.length > 1 ? `${dates.length} saisies enregistrées` : 'Saisie enregistrée', 'ok'); UI.repeatTo = '';
+  }
+  save(); UI.sel = {}; UI.note = ''; render(); updateBadge();
+};
+ACT['edit-rec'] = el => {
+  const r = S.records.find(x => x.id === el.dataset.a); if (!r) return;
+  UI.editId = r.id; UI.type = r.type; UI.date = r.date; UI.note = r.note || ''; UI.vals = {}; Object.entries(r.d).forEach(([k, v]) => UI.vals[k] = String(v));
+  UI.sel = JSON.parse(JSON.stringify(r.t)); render(); scrollTo({ top: 0, behavior: 'smooth' });
+};
+ACT['dup-rec'] = el => {
+  const r = S.records.find(x => x.id === el.dataset.a); if (!r) return;
+  UI.editId = null; UI.type = r.type; UI.date = today(); UI.note = r.note || ''; UI.vals = {}; Object.entries(r.d).forEach(([k, v]) => UI.vals[k] = String(v));
+  UI.sel = JSON.parse(JSON.stringify(r.t)); render(); scrollTo({ top: 0, behavior: 'smooth' }); toast('Copie chargée : ajuste la date puis enregistre', 'ok');
+};
+ACT['del-rec'] = async el => { if (await confirmBox('Supprimer cette saisie ?', 'Supprimer')) { S.records = S.records.filter(x => x.id !== el.dataset.a); save(); render(); updateBadge(); toast('Supprimée'); } };
+
+/* ----- exports journal ----- */
+function recDetailCols(r) {
+  const d = r.d || {};
+  return [d.produit || d.travail || d.methode || (d.cat ? OBS[d.cat].label : ''), d.famille || '', csvNum(d.dose ?? d.kgha ?? ''), d.unite || (d.kgha != null ? 'kg/ha' : ''), d.cible || d.detail || '', csvNum(d.dar), csvNum(d.heures), csvNum(d.volume), csvNum(d.kg), csvNum(d.n), csvNum(d.p), csvNum(d.kk), csvNum(d.ouvriers), d.niveau || '', csvNum(d.valeur)];
+}
+ACT['exp-journal'] = () => {
+  const { from, to } = UI.range; const rows = [['Date', 'Semaine', 'Type', 'Produit / travail', 'Famille', 'Dose', 'Unité', 'Cible / précision', 'DAR (j)', 'Heures', 'Volume m3', 'Récolte kg', 'N %', 'P2O5 %', 'K2O %', 'Ouvriers', 'Niveau', 'Mesure', 'Parcelles / vannes', 'Nb vannes', 'Surface ha', 'Note']];
+  recs(from, to).sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => rows.push([fmtD(r.date), 'S' + isoWeek(r.date).w, TYPES[r.type].label, ...recDetailCols(r), targetsLabel(r), targetsOf(r).length, csvNum(+recArea(r).toFixed(3)), r.note || '']));
+  download(`journal_${from}_${to}.csv`, csv(rows), 'text/csv;charset=utf-8'); toast('Journal exporté', 'ok');
+};
+ACT['exp-vannes'] = () => {
+  const { from, to } = UI.range; const rows = [['Date', 'Semaine', 'Type', 'Produit / travail', 'Exploitation', 'Parcelle', 'Vanne', 'Surface vanne ha', 'Valeur', 'Unité']];
+  recs(from, to).sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => {
+    const T = targetsOf(r), A = sum(T.map(t => t.a)), d = r.d;
+    T.forEach(t => {
+      let val = '', un = '';
+      if (r.type === 'irrigation') { val = d.heures; un = 'h'; } else if (r.type === 'recolte') { val = A ? +(d.kg * t.a / A).toFixed(2) : ''; un = 'kg'; } else if (d.dose != null) { val = d.dose; un = d.unite || ''; } else if (d.kgha != null) { val = d.kgha; un = 'kg/ha'; } else if (d.niveau) { val = d.niveau; }
+      rows.push([fmtD(r.date), 'S' + isoWeek(r.date).w, TYPES[r.type].label, d.produit || d.travail || d.methode || (d.cat ? OBS[d.cat].label : ''), SITE(t.p.siteId)?.name || '', t.p.name, t.i + 1, csvNum(+t.a.toFixed(4)), csvNum(val), un]);
+    });
+  });
+  download(`detail_vannes_${from}_${to}.csv`, csv(rows), 'text/csv;charset=utf-8'); toast('Détail par vanne exporté', 'ok');
+};
+ACT.report = () => {
+  const { from, to } = UI.range, R = $('#report'); const rs = recs(from, to).sort((a, b) => a.date < b.date ? -1 : 1);
+  const wk = (dow(from) === 0 && to === addDays(from, 6)) ? ` — Semaine ${isoWeek(from).w}` : '';
+  let h = `<h1>${esc(S.settings.farm)} — Rapport d’activité${wk}</h1><div class="muted">Période ${fmtD(from)} → ${fmtD(to)} · édité le ${fmtD(today())} · ${nf(totalArea(), 1)} ha, ${S.parcels.length} parcelles, ${totalVannes()} vannes</div>`;
+  h += `<h2>Synthèse</h2><table><thead><tr><th>Type</th><th>Saisies</th><th>Vannes-passages</th><th>Surface cumulée (ha)</th></tr></thead><tbody>${Object.entries(TYPES).map(([k, t]) => { const l = rs.filter(r => r.type === k); if (!l.length) return ''; return `<tr><td>${t.label}</td><td>${l.length}</td><td>${sum(l.map(r => targetsOf(r).length))}</td><td>${nf(sum(l.map(recArea)), 2)}</td></tr>`; }).join('')}</tbody></table>`;
+  const kg = sum(rs.filter(r => r.type === 'recolte').map(r => +r.d.kg || 0)); if (kg) h += `<p><b>Récolte :</b> ${nf(kg, 0)} kg</p>`;
+  h += `<h2>Journal détaillé</h2><table><thead><tr><th>Date</th><th>Type</th><th>Détail</th><th>Parcelles / vannes</th><th>Surface</th></tr></thead><tbody>${rs.map(r => `<tr><td>${fmtD(r.date)}</td><td>${TYPES[r.type].label}</td><td>${esc(recSummary(r))}</td><td>${esc(targetsLabel(r))}</td><td>${nf(recArea(r), 2)} ha</td></tr>`).join('') || '<tr><td colspan="5">Aucune saisie</td></tr>'}</tbody></table>`;
+  ['traitement', 'irrigation', 'fertigation', 'engrais', 'vigueur', 'adventices', 'sanitaire', 'recolte'].forEach(id => { const m = buildMapSVG({ layer: id, from, to, cols: 4 }); if (m.L.nOn) h += `<div style="page-break-before:always"></div><h2>${LAYERS.find(l => l.id === id).label}</h2>${m.svg}`; });
+  const md = Object.keys(S.meteo).filter(d => d >= from && d <= to).sort(); if (md.length) h += `<h2>Météo</h2><table><thead><tr><th>Date</th><th>T° max</th><th>T° min</th><th>HR %</th><th>Pluie mm</th><th>ET0 mm</th></tr></thead><tbody>${md.map(d => { const m = S.meteo[d]; return `<tr><td>${fmtD(d)}</td><td>${nf(m.tmax, 1)}</td><td>${nf(m.tmin, 1)}</td><td>${nf(m.hum, 0)}</td><td>${nf(m.rain, 1)}</td><td>${nf(m.et0, 1)}</td></tr>`; }).join('')}</tbody></table>`;
+  const ro = S.roots.filter(r => r.date >= from && r.date <= to); if (ro.length) h += `<h2>Brix & yeux</h2><table><thead><tr><th>Date</th><th>Parcelle</th><th>Brix</th><th>Yeux</th></tr></thead><tbody>${ro.map(r => `<tr><td>${fmtD(r.date)}</td><td>${esc(r.pid ? (P(r.pid)?.name || '') : 'Toutes')}</td><td>${nf(r.brix, 1)}</td><td>${nf(r.yeux, 0)}</td></tr>`).join('')}</tbody></table>`;
+  R.innerHTML = h; setTimeout(() => { window.print(); }, 250);
+};
+window.addEventListener('afterprint', () => { const R = $('#report'); if (R) R.innerHTML = ''; });
+
+/* =====================================================================
+   CARTES
+   ===================================================================== */
+function mapOpts() { const m = UI.map; return m.layer === 'since' ? { type: m.stype, match: m.smatch } : m.layer === 'traitement' ? { match: m.match } : {}; }
+PAGES.carte = {
+  render() {
+    const m = UI.map, prods = [...new Set(S.records.filter(r => r.type === 'traitement').map(r => r.d.produit))].filter(Boolean);
+    const out = buildMapSVG({ layer: m.layer, from: UI.range.from, to: UI.range.to, opts: mapOpts(), cols: 4 });
+    const noRange = ['since', 'dar'].includes(m.layer);
+    return `${topbar('Cartes de l’exploitation', 'Chaque vanne colorée selon la donnée choisie — export image prêt à partager', `<button class="btn" data-act="exp-png">${ico('image')} Exporter l’image (PNG)</button>`)}
+    <div class="card">
+      <div class="row" style="align-items:flex-end">
+        <label class="f" style="min-width:240px">Couche<select data-m="layer">${LAYERS.map(l => `<option value="${l.id}" ${l.id === m.layer ? 'selected' : ''}>${l.label}</option>`).join('')}</select></label>
+        ${m.layer === 'traitement' ? `<label class="f" style="min-width:200px">Produit<select data-m="match"><option value="">Tous les produits</option>${prods.map(p => `<option ${p === m.match ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}
+        ${m.layer === 'since' ? `<label class="f">Type de passage<select data-m="stype">${optList(['traitement', 'irrigation', 'fertigation', 'engrais', 'desherbage'].map(k => [k, TYPES[k].label]), m.stype)}</select></label><label class="f">Filtre (ex. fongicide)<input type="text" data-m="smatch" value="${esc(m.smatch)}"></label>` : ''}
+      </div>
+      <div class="mt2">${rangeBar()}</div>
+      ${noRange ? `<div class="small muted mt2">Cette couche est calculée « à la date de fin » de la période (${fmtD(UI.range.to)}).</div>` : ''}
+    </div>
+    <div class="mapwrap mt">${out.svg}</div>
+    <div class="small muted mt2">Astuce : saisis toute ta semaine dans « Saisie », puis choisis la semaine ici et exporte l’image de la couche voulue (traitements, zones faibles/normales, mauvaises herbes…).</div>`;
+  },
+  mount() {
+    $$('[data-m]').forEach(el => el.onchange = () => { UI.map[el.dataset.m] = el.value; if (el.dataset.m === 'layer') UI.map.match = ''; render(); });
+  }
+};
+ACT['exp-png'] = async () => {
+  try {
+    const m = buildMapSVG({ layer: UI.map.layer, from: UI.range.from, to: UI.range.to, opts: mapOpts(), cols: 4 });
+    const blob = await svgToPng(m.svg, m.W, m.H, 2);
+    download(`carte_${UI.map.layer}_${UI.range.from}_${UI.range.to}.png`, blob); toast('Image exportée', 'ok');
+  } catch (e) { toast('Export image impossible sur ce navigateur', 'err'); }
+};
+
+/* =====================================================================
+   SUIVI : MÉTÉO + RACINES (BRIX / YEUX)
+   ===================================================================== */
+PAGES.suivi = {
+  render() {
+    const tab = UI.suivi.tab;
+    return `${topbar('Météo & réserves racinaires', 'Températures, humidité, Brix et nombre d’yeux — la base des corrélations', `<div class="seg"><button class="${tab === 'meteo' ? 'on' : ''}" data-act="stab" data-a="meteo">${ico('cloud')} Météo</button><button class="${tab === 'racines' ? 'on' : ''}" data-act="stab" data-a="racines">${ico('spear')} Brix & yeux</button></div>`)}
+    ${tab === 'meteo' ? meteoHTML() : racinesHTML()}`;
+  },
+  mount() {
+    if (UI.suivi.tab === 'meteo') {
+      const t = today(), from = addDays(t, -30), to = addDays(t, 7);
+      drawChart($('#ch-met'), { from, to, bands: stageBands(+from.slice(0, 4), +to.slice(0, 4)), series: [{ name: 'T° max', unit: '°C', color: SERIES.tmax.color, data: seriesData('tmax', from, to) }, { name: 'T° min', unit: '°C', color: SERIES.tmin.color, data: seriesData('tmin', from, to) }, { name: 'Humidité', unit: '%', color: SERIES.hum.color, axis: 1, data: seriesData('hum', from, to) }] });
+    } else {
+      const t = today(), from = addDays(t, -365), to = t;
+      drawChart($('#ch-rac'), { from, to, bands: stageBands(+from.slice(0, 4), +to.slice(0, 4)), series: [{ name: 'Brix', unit: '°Bx', color: SERIES.brix.color, dots: 1, data: seriesData('brix', from, to) }, { name: 'Yeux', unit: '', color: SERIES.yeux.color, dots: 1, axis: 1, data: seriesData('yeux', from, to) }] });
+    }
+  }
+};
+ACT.stab = el => { UI.suivi.tab = el.dataset.a; render(); };
+function meteoHTML() {
+  const t = today(), rows = Object.keys(S.meteo).sort().reverse().slice(0, 60), m = S.meteo[UI.suivi.md] || {};
+  return `<div class="card"><h3>${UI.suivi.md ? 'Modifier le ' + fmtD(UI.suivi.md) : 'Saisir une journée'}</h3><div class="hint">Saisie manuelle, ou import automatique des 30 derniers jours + 7 jours de prévision (nécessite internet et les coordonnées GPS dans Paramètres).</div>
+    <div class="fields"><label class="f">Date<input type="date" id="m-date" value="${UI.suivi.md || t}"></label>
+      <label class="f">T° max (°C)<input type="number" step="any" id="m-tmax" value="${m.tmax ?? ''}"></label><label class="f">T° min (°C)<input type="number" step="any" id="m-tmin" value="${m.tmin ?? ''}"></label>
+      <label class="f">Humidité moy. (%)<input type="number" step="any" id="m-hum" value="${m.hum ?? ''}"></label><label class="f">Pluie (mm)<input type="number" step="any" id="m-rain" value="${m.rain ?? ''}"></label><label class="f">ET0 (mm)<input type="number" step="any" id="m-et0" value="${m.et0 ?? ''}"></label></div>
+    <div class="row mt2"><button class="btn" data-act="met-save">${ico('check')} Enregistrer</button>${UI.suivi.md ? `<button class="btn sec" data-act="met-cancel">Annuler</button>` : ''}<span class="sp"></span><button class="btn vio" data-act="met-import">${ico('refresh')} Importer la météo automatiquement</button><button class="btn sm sec" data-act="exp-met">${ico('download')} CSV</button></div></div>
+  <div class="card mt"><h3>30 derniers jours et prévision</h3><div id="ch-met"></div></div>
+  <div class="card mt"><h3>Historique</h3><div class="scroll">${rows.length ? `<table class="t"><thead><tr><th>Date</th><th>T° max</th><th>T° min</th><th>T° moy</th><th>HR %</th><th>Pluie</th><th>ET0</th><th>Source</th><th></th></tr></thead><tbody>${rows.map(d => { const x = S.meteo[d]; return `<tr><td class="num">${fmtD(d)}${d > t ? ' <span class="pill" style="background:#e5eefa;color:#2a7cc0">prévision</span>' : ''}</td><td class="num">${nf(x.tmax, 1)}</td><td class="num">${nf(x.tmin, 1)}</td><td class="num">${nf(tmoy(x), 1)}</td><td class="num">${nf(x.hum, 0)}</td><td class="num">${nf(x.rain, 1)}</td><td class="num">${nf(x.et0, 1)}</td><td class="small muted">${x.src === 'auto' ? 'auto' : 'manuel'}</td><td style="white-space:nowrap"><button class="btn sm ghost" data-act="met-edit" data-a="${d}">${ico('edit')}</button><button class="btn sm ghost" data-act="met-del" data-a="${d}">${ico('trash')}</button></td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Aucune donnée météo.</div>'}</div></div>`;
+}
+ACT['met-save'] = () => {
+  const d = $('#m-date').value; if (!d) { toast('Date requise', 'err'); return; }
+  const x = { tmax: num($('#m-tmax').value), tmin: num($('#m-tmin').value), hum: num($('#m-hum').value), rain: num($('#m-rain').value), et0: num($('#m-et0').value), src: 'manual' };
+  if (x.tmax != null && x.tmin != null && x.tmin > x.tmax) { toast('T° min supérieure à T° max ?', 'err'); return; }
+  if (Object.values(x).every(v => v === null || v === 'manual')) { toast('Renseigne au moins une valeur', 'err'); return; }
+  S.meteo[d] = x; UI.suivi.md = ''; save(); render(); updateBadge(); toast('Météo enregistrée', 'ok');
+};
+ACT['met-cancel'] = () => { UI.suivi.md = ''; render(); };
+ACT['met-edit'] = el => { UI.suivi.md = el.dataset.a; render(); scrollTo({ top: 0, behavior: 'smooth' }); };
+ACT['met-del'] = async el => { if (await confirmBox('Supprimer cette journée météo ?', 'Supprimer')) { delete S.meteo[el.dataset.a]; save(); render(); } };
+ACT['exp-met'] = () => { const rows = [['Date', 'Tmax', 'Tmin', 'HR %', 'Pluie mm', 'ET0 mm']]; Object.keys(S.meteo).sort().forEach(d => { const m = S.meteo[d]; rows.push([fmtD(d), csvNum(m.tmax), csvNum(m.tmin), csvNum(m.hum), csvNum(m.rain), csvNum(m.et0)]); }); download('meteo.csv', csv(rows), 'text/csv;charset=utf-8'); };
+ACT['met-import'] = async () => {
+  const la = num(S.settings.lat), lo = num(S.settings.lon);
+  if (la == null || lo == null) { await modal({ title: 'Coordonnées manquantes', body: '<p>Renseigne la latitude et la longitude de l’exploitation dans <b>Paramètres → Localisation</b> pour activer l’import météo automatique.</p>', actions: [{ label: 'OK', v: true }] }); return; }
+  toast('Import météo en cours…');
+  try {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&daily=temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean,precipitation_sum,et0_fao_evapotranspiration&past_days=30&forecast_days=7&timezone=auto`;
+    const j = await (await fetch(u)).json(); const D = j.daily; if (!D || !D.time) throw new Error('format');
+    let n = 0;
+    D.time.forEach((d, i) => {
+      const old = S.meteo[d]; if (old && old.src === 'manual') return;
+      S.meteo[d] = { tmax: D.temperature_2m_max[i], tmin: D.temperature_2m_min[i], hum: D.relative_humidity_2m_mean ? D.relative_humidity_2m_mean[i] : null, rain: D.precipitation_sum[i], et0: D.et0_fao_evapotranspiration[i], src: 'auto' }; n++;
+    });
+    save(); render(); updateBadge(); toast(`${n} jours importés (tes saisies manuelles sont conservées)`, 'ok');
+  } catch (e) { toast('Import impossible : pas d’internet ou service indisponible. Saisie manuelle possible.', 'err'); }
+};
+function racinesHTML() {
+  const rows = [...S.roots].sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 80);
+  const lastBy = S.parcels.map(p => { const l = S.roots.filter(r => r.pid === p.id).sort((a, b) => a.date < b.date ? 1 : -1)[0]; return { p, l }; });
+  return `<div class="card"><h3>Saisir une mesure</h3><div class="hint">Brix des racines/griffes et nombre d’yeux. Choisis une parcelle précise, ou « Toutes » pour une moyenne exploitation.</div>
+    <div class="fields"><label class="f">Date<input type="date" id="r-date" value="${today()}"></label>
+      <label class="f">Parcelle<select id="r-pid"><option value="">Toutes (moyenne)</option>${S.parcels.map(p => `<option value="${p.id}">${esc(parcelLabel(p))}</option>`).join('')}</select></label>
+      <label class="f">Brix (°Bx)<input type="number" step="any" id="r-brix"></label><label class="f">Nombre d’yeux<input type="number" step="any" id="r-yeux"></label><label class="f">Note<input type="text" id="r-note"></label></div>
+    <div class="row mt2"><button class="btn" data-act="rac-save">${ico('check')} Enregistrer</button><span class="sp"></span><button class="btn sm sec" data-act="exp-rac">${ico('download')} CSV</button></div></div>
+  <div class="card mt"><h3>Évolution sur 12 mois</h3><div class="hint">Les bandes colorées sont les stades de ton calendrier cultural.</div><div id="ch-rac"></div></div>
+  <div class="grid g2 mt"><div class="card"><h3>Dernière mesure par parcelle</h3><div class="scroll"><table class="t"><thead><tr><th>Parcelle</th><th>Date</th><th>Brix</th><th>Yeux</th></tr></thead><tbody>${lastBy.map(({ p, l }) => `<tr><td>${esc(parcelLabel(p))}</td><td class="num">${l ? fmtD(l.date) : '—'}</td><td class="num">${l ? nf(l.brix, 1) : '—'}</td><td class="num">${l ? nf(l.yeux, 0) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucune parcelle</td></tr>'}</tbody></table></div></div>
+  <div class="card"><h3>Historique</h3><div class="scroll" style="max-height:380px">${rows.length ? `<table class="t"><thead><tr><th>Date</th><th>Parcelle</th><th>Brix</th><th>Yeux</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td class="num">${fmtD(r.date)}</td><td>${esc(r.pid ? (P(r.pid)?.name || '?') : 'Toutes')}</td><td class="num">${nf(r.brix, 1)}</td><td class="num">${nf(r.yeux, 0)}</td><td><button class="btn sm ghost" data-act="rac-del" data-a="${r.id}">${ico('trash')}</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Aucune mesure.</div>'}</div></div></div>`;
+}
+ACT['rac-save'] = () => {
+  const x = { id: uid(), date: $('#r-date').value, pid: $('#r-pid').value, brix: num($('#r-brix').value), yeux: num($('#r-yeux').value), note: $('#r-note').value.trim() };
+  if (!x.date) { toast('Date requise', 'err'); return; } if (x.brix == null && x.yeux == null) { toast('Renseigne le Brix et/ou les yeux', 'err'); return; }
+  S.roots.push(x); save(); render(); toast('Mesure enregistrée', 'ok');
+};
+ACT['rac-del'] = async el => { if (await confirmBox('Supprimer cette mesure ?', 'Supprimer')) { S.roots = S.roots.filter(r => r.id !== el.dataset.a); save(); render(); } };
+ACT['exp-rac'] = () => { const rows = [['Date', 'Parcelle', 'Brix', 'Yeux', 'Note']]; [...S.roots].sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => rows.push([fmtD(r.date), r.pid ? (P(r.pid)?.name || '') : 'Toutes', csvNum(r.brix), csvNum(r.yeux), r.note])); download('brix_yeux.csv', csv(rows), 'text/csv;charset=utf-8'); };
+
+/* =====================================================================
+   ANALYSE : corrélations + comparaison d'années
+   ===================================================================== */
+function anRange() {
+  const p = UI.an.period, t = today();
+  if (p === 'all') { const ds = [...S.records.map(r => r.date), ...S.roots.map(r => r.date), ...Object.keys(S.meteo)].sort(); return { from: ds[0] || addDays(t, -365), to: ds.length ? (ds[ds.length - 1] > t ? ds[ds.length - 1] : t) : t }; }
+  if (p === 'year') return { from: `${UI.an.year}-01-01`, to: `${UI.an.year}-12-31` };
+  return { from: addDays(t, -(+p)), to: t };
+}
+PAGES.analyse = {
+  render() {
+    const a = UI.an, ks = Object.keys(SERIES), { from, to } = anRange();
+    const pairs = corrPairs(a.a, a.b, from, to, a.win), pr = pearson(pairs);
+    return `${topbar('Analyse & corrélations', 'Relie météo, Brix, yeux, irrigation, fertilisation et récolte', '')}
+    <div class="card"><div class="row" style="align-items:flex-end">
+      <label class="f" style="min-width:200px">Courbe 1 (axe gauche)<select data-an="a">${ks.map(k => `<option value="${k}" ${a.a === k ? 'selected' : ''}>${SERIES[k].label}</option>`).join('')}</select></label>
+      <label class="f" style="min-width:200px">Courbe 2 (axe droit)<select data-an="b">${ks.map(k => `<option value="${k}" ${a.b === k ? 'selected' : ''}>${SERIES[k].label}</option>`).join('')}</select></label>
+      <label class="f">Période<select data-an="period">${optList([['90', '90 derniers jours'], ['180', '6 mois'], ['365', '12 mois'], ['year', 'Année choisie'], ['all', 'Tout l’historique']], a.period)}</select></label>
+      ${a.period === 'year' ? `<label class="f">Année<select data-an="year">${optList(years(), a.year)}</select></label>` : ''}
+      <label class="f">Moyenne météo avant la mesure<select data-an="win">${optList([[1, 'Jour même'], [3, '3 jours'], [7, '7 jours'], [14, '14 jours']], a.win)}</select></label></div></div>
+    <div class="card mt"><h3>${SERIES[a.a].label} & ${SERIES[a.b].label}</h3><div class="hint">Les bandes colorées = stades de culture. Survole la courbe pour lire les valeurs.</div><div id="ch-an"></div></div>
+    <div class="grid g2 mt"><div class="card"><h3>Lien statistique</h3>
+      ${pr ? `<div class="row" style="align-items:baseline"><b style="font-family:var(--serif);font-size:44px;color:${pr.r >= 0 ? 'var(--g600)' : 'var(--danger)'}">${nf(pr.r, 2)}</b><span class="muted">coefficient r · ${pr.n} points communs</span></div>` : ''}
+      <p class="small" style="margin:6px 0 12px">${rWords(pr && pr.r, pr ? pr.n : 0)}</p>
+      <div class="small muted">Lecture : r proche de +1 → les deux évoluent dans le même sens ; proche de −1 → sens opposé ; proche de 0 → pas de lien net. Une corrélation n’est pas une preuve de cause : elle sert à repérer des pistes.</div><div id="sc-an" class="mt"></div></div>
+    <div class="card"><h3>Matrice de corrélation</h3><div class="hint">Facteurs (lignes) vs résultats (colonnes) sur la période choisie.</div><div id="mx-an" class="scroll"></div></div></div>
+    <div class="card mt"><h3>Comparaison des campagnes</h3><div class="hint">Récoltes cumulées par année et par phase de récolte (selon ton calendrier). Les années à venir apparaissent automatiquement.</div><div id="yr-an"></div><div id="yr-tb" class="scroll mt2"></div></div>`;
+  },
+  mount() {
+    $$('[data-an]').forEach(el => el.onchange = () => { UI.an[el.dataset.an] = ['win', 'year'].includes(el.dataset.an) ? +el.value : el.value; render(); });
+    const a = UI.an, { from, to } = anRange(), A = SERIES[a.a], B = SERIES[a.b];
+    drawChart($('#ch-an'), { from, to, bands: stageBands(+from.slice(0, 4), +to.slice(0, 4)), series: [{ name: A.label, unit: A.unit, color: A.color, bar: A.bar, dots: A.kind === 'point', data: seriesData(a.a, from, to) }, { name: B.label, unit: B.unit, color: B.color, bar: B.bar, dots: B.kind === 'point', axis: 1, data: seriesData(a.b, from, to) }] });
+    drawScatter($('#sc-an'), corrPairs(a.a, a.b, from, to, a.win), `${A.label} (${A.unit})`, `${B.label} (${B.unit})`, B.color);
+    const rowsK = ['tmax', 'tmin', 'tmoy', 'hum', 'rain', 'et0', 'irrig', 'uf_n'], colsK = ['brix', 'yeux', 'recolte'];
+    $('#mx-an').innerHTML = `<table class="t"><thead><tr><th></th>${colsK.map(c => `<th>${SERIES[c].label}</th>`).join('')}</tr></thead><tbody>${rowsK.map(r => `<tr><td><b>${SERIES[r].label}</b></td>${colsK.map(c => { const p = pearson(corrPairs(r, c, from, to, a.win)); if (!p) return '<td class="muted small">n/a</td>'; const t = Math.min(1, Math.abs(p.r)); const bg = p.r >= 0 ? mix('#f4f2e8', '#3f9a5f', t) : mix('#f4f2e8', '#c8412f', t); return `<td style="background:${bg};color:${t > .55 ? '#fff' : '#14241b'};text-align:center;font-weight:700;border-radius:6px" class="num">${nf(p.r, 2)}<div style="font-size:10px;font-weight:500;opacity:.8">n=${p.n}</div></td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+    // années
+    const rk = S.settings.stages.filter(s => s.kind === 'recolte'); const ys = years().filter(y => S.records.some(r => r.type === 'recolte' && r.date.startsWith(String(y))) || y === new Date().getFullYear());
+    const groups = ys.map(y => ({ label: String(y), bars: rk.map(s => ({ name: s.name, color: s.color, v: sum(S.records.filter(r => r.type === 'recolte' && r.date.startsWith(String(y)) && (stageOn(r.date) || {}).id === s.id).map(r => +r.d.kg || 0)) })) }));
+    drawBars($('#yr-an'), groups, 'kg');
+    $('#yr-tb').innerHTML = `<table class="t"><thead><tr><th>Année</th><th>Phase</th><th>Récolte (kg)</th><th>kg/ha</th><th>Jours de récolte</th><th>Brix moyen</th></tr></thead><tbody>${ys.map(y => rk.map(s => { const l = S.records.filter(r => r.type === 'recolte' && r.date.startsWith(String(y)) && (stageOn(r.date) || {}).id === s.id); const kg = sum(l.map(r => +r.d.kg || 0)); const bx = S.roots.filter(r => r.date.startsWith(String(y)) && r.brix != null); return `<tr><td><b>${y}</b></td><td>${esc(s.name)}</td><td class="num">${nf(kg, 0)}</td><td class="num">${totalArea() ? nf(kg / totalArea(), 0) : '—'}</td><td class="num">${new Set(l.map(r => r.date)).size}</td><td class="num">${bx.length ? nf(mean(bx.map(r => +r.brix)), 1) : '—'}</td></tr>`; }).join('')).join('')}</tbody></table>`;
+  }
+};
+
+/* =====================================================================
+   RAPPELS : alertes, programmes, notifications, calendrier
+   ===================================================================== */
+PAGES.rappels = {
+  render() {
+    const al = computeAlerts(), st = S.settings, perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+    return `${topbar('Rappels & alertes', 'Pour ne plus jamais oublier un passage ni une saisie', '')}
+    <div class="grid g-main">
+      <div class="card"><h3>Alertes en cours</h3><div class="hint">Mises à jour à chaque saisie</div>${al.length ? al.map(alertHTML).join('') : `<div class="al ok"><span class="ic">${ico('check')}</span><div><b>Tout est à jour</b><span>Aucune alerte.</span></div></div>`}</div>
+      <div class="card"><h3>Notifications</h3>
+        <div class="hint">Statut : <b>${perm === 'granted' ? 'activées ✔' : perm === 'denied' ? 'bloquées (autorise-les dans le navigateur)' : perm === 'unsupported' ? 'non supportées ici' : 'non activées'}</b></div>
+        <div class="fields"><label class="f">Rappel de saisie à<input type="time" data-s="remindTime" value="${st.remindTime}"></label><label class="f">Résumé du matin à<input type="time" data-s="morningTime" value="${st.morningTime}"></label></div>
+        <div class="row mt2"><button class="btn" data-act="notif-on">${ico('bell')} Activer les notifications</button><button class="btn sec" data-act="notif-test">Tester</button></div>
+        <div class="small muted mt2">Les notifications s’affichent quand l’application est ouverte ou installée et active. Pour être alerté même téléphone verrouillé, exporte aussi le <b>calendrier</b> ci-dessous : ton téléphone sonnera tout seul.</div>
+        <button class="btn vio mt2" data-act="ics">${ico('cal')} Exporter les rappels vers mon calendrier (.ics)</button></div>
+    </div>
+    <div class="card mt"><h3>Programmes de passage</h3><div class="hint">Définis la fréquence voulue ; l’app te dit quelles vannes sont en retard, avec la carte correspondante.</div>
+      ${S.programs.length ? `<div class="scroll"><table class="t"><thead><tr><th>Programme</th><th>Type</th><th>Filtre</th><th>Tous les</th><th>Fenêtre</th><th>Statut</th><th></th></tr></thead><tbody>${S.programs.map(pg => { const s = programStatus(pg); return `<tr><td><b>${esc(pg.label)}</b></td><td>${typePill(pg.type)}</td><td>${esc(pg.match || '—')}</td><td class="num">${pg.every} j</td><td class="small">${pg.from ? mdFmt(pg.from) + ' → ' + mdFmt(pg.to) : 'toute l’année'}</td><td>${pg.on === false ? '<span class="pill" style="background:#eee">en pause</span>' : !s ? '<span class="pill" style="background:#eee">hors fenêtre</span>' : s.late.length ? `<span class="pill" style="background:#fde3de;color:var(--danger)">${s.late.length} v. en retard</span>` : '<span class="pill" style="background:#e1f3e5;color:var(--ok)">à jour</span>'}</td><td style="white-space:nowrap"><button class="btn sm ghost" data-act="pg-toggle" data-a="${pg.id}">${pg.on === false ? 'Reprendre' : 'Pause'}</button><button class="btn sm ghost" data-act="pg-del" data-a="${pg.id}">${ico('trash')}</button></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">Aucun programme. Exemples : « Fongicide » tous les 14 jours · « Irrigation » tous les 2 jours · « Fertigation » tous les 7 jours.</div>'}
+      <hr class="s"><h3 style="font-size:16px">Nouveau programme</h3>
+      <div class="fields"><label class="f">Nom<input type="text" id="pg-label" placeholder="ex. Fongicide préventif"></label>
+        <label class="f">Type de passage<select id="pg-type">${optList(['traitement', 'irrigation', 'fertigation', 'engrais', 'desherbage', 'travaux'].map(k => [k, TYPES[k].label]), 'traitement')}</select></label>
+        <label class="f">Filtre produit / famille (facultatif)<input type="text" id="pg-match" placeholder="ex. fongicide"></label>
+        <label class="f">Intervalle (jours)<input type="number" min="1" id="pg-every" value="14"></label>
+        <label class="f">Actif du (facultatif)<input type="date" id="pg-from" value=""></label><label class="f">au<input type="date" id="pg-to" value=""></label></div>
+      <div class="row mt2"><button class="btn" data-act="pg-add">${ico('plus')} Ajouter le programme</button></div></div>
+    <div class="card mt"><h3>Seuils d’alerte météo</h3><div class="fields">
+      <label class="f">Gel si T° min ≤ (°C)<input type="number" step="any" data-s="frost" value="${st.frost}"></label><label class="f">Chaleur si T° max ≥ (°C)<input type="number" step="any" data-s="heat" value="${st.heat}"></label>
+      <label class="f">Humidité à risque ≥ (%)<input type="number" step="any" data-s="humRisk" value="${st.humRisk}"></label><label class="f">Rappel Brix tous les (j, 0 = off)<input type="number" data-s="brixEvery" value="${st.brixEvery}"></label></div></div>`;
+  },
+  mount() { bindSettings(); }
+};
+const mdFmt = md => md.slice(3) + '/' + md.slice(0, 2);
+function bindSettings() {
+  $$('[data-s]').forEach(el => el.onchange = () => { const k = el.dataset.s; const v = el.type === 'number' ? num(el.value) : el.value; S.settings[k] = (el.type === 'number' && v === null) ? '' : v; save(); if (['frost', 'heat', 'humRisk', 'brixEvery'].includes(k)) updateBadge(); toast('Enregistré', 'ok'); });
+}
+ACT['pg-add'] = () => {
+  const label = $('#pg-label').value.trim(), every = num($('#pg-every').value); if (!label || !every || every < 1) { toast('Nom et intervalle requis', 'err'); return; }
+  const f = $('#pg-from').value, t = $('#pg-to').value;
+  S.programs.push({ id: uid(), label, type: $('#pg-type').value, match: $('#pg-match').value.trim(), every, from: f ? f.slice(5) : '', to: t ? t.slice(5) : '', on: true, created: today() });
+  save(); render(); updateBadge(); toast('Programme ajouté', 'ok');
+};
+ACT['pg-toggle'] = el => { const p = S.programs.find(x => x.id === el.dataset.a); p.on = p.on === false; save(); render(); updateBadge(); };
+ACT['pg-del'] = async el => { if (await confirmBox('Supprimer ce programme ?', 'Supprimer')) { S.programs = S.programs.filter(x => x.id !== el.dataset.a); save(); render(); updateBadge(); } };
+ACT['notif-on'] = async () => {
+  if (!('Notification' in window)) { toast('Notifications non supportées sur cet appareil', 'err'); return; }
+  const r = await Notification.requestPermission(); S.settings.notif = r === 'granted'; save(); render();
+  if (r === 'granted') { notify('Notifications activées', 'Tu seras averti des saisies manquantes et des retards.', '#home'); }
+};
+ACT['notif-test'] = () => { if (!('Notification' in window) || Notification.permission !== 'granted') { toast('Active d’abord les notifications', 'err'); return; } notify('Test — Asperge', 'Si tu vois ceci, les rappels fonctionnent.', '#rappels'); };
+ACT.ics = () => {
+  const st = S.settings, t = today(), stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', d8 = s => s.replace(/-/g, '');
+  const ev = [];
+  const hm = st.remindTime.replace(':', '') + '00';
+  ev.push(['Saisir le journal Asperge', `${d8(t)}T${hm}`, 'RRULE:FREQ=DAILY', 'PT0M', 'Pense à saisir traitements, irrigation, fertigation et météo du jour.']);
+  S.programs.filter(p => p.on !== false).forEach(pg => {
+    const s = programStatus(pg, t); let next = t;
+    if (!s) { const y = +t.slice(0, 4); next = pg.from ? (`${y}-${pg.from}` > t ? `${y}-${pg.from}` : `${y + 1}-${pg.from}`) : t; }
+    else if (!s.late.length) { const last = Object.values(lastPassMap(pg.type, pg.match, t)); const mn = last.length ? last.sort()[0] : t; next = addDays(mn, pg.every); if (next < t) next = t; }
+    ev.push([`Programme : ${pg.label}`, `${d8(next)}T${hm}`, `RRULE:FREQ=DAILY;INTERVAL=${pg.every}`, 'PT0M', `Passage prévu (${TYPES[pg.type].label}${pg.match ? ' — ' + pg.match : ''}) tous les ${pg.every} jours.`]);
+  });
+  st.stages.forEach(s => { const y = +t.slice(0, 4); const c = `${y}-${s.from}` >= t ? `${y}-${s.from}` : `${y + 1}-${s.from}`; ev.push([`Début : ${s.name}`, d8(c), 'RRULE:FREQ=YEARLY', '-P7D', `Début de la phase « ${s.name} » dans 7 jours.`, true]); });
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Asperge Pilotage//FR', 'CALSCALE:GREGORIAN'];
+  ev.forEach((e, i) => { L.push('BEGIN:VEVENT', `UID:asperge-${i}-${stamp}@pilotage`, `DTSTAMP:${stamp}`, e[5] ? `DTSTART;VALUE=DATE:${e[1]}` : `DTSTART:${e[1]}`, `SUMMARY:${e[0]}`, `DESCRIPTION:${e[4]}`, e[2], 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${e[0]}`, `TRIGGER:${e[3]}`, 'END:VALARM', 'END:VEVENT'); });
+  L.push('END:VCALENDAR'); download('rappels_asperge.ics', L.join('\r\n'), 'text/calendar;charset=utf-8'); toast('Calendrier exporté : ouvre le fichier pour l’ajouter', 'ok');
+};
+
+/* =====================================================================
+   PARAMÈTRES
+   ===================================================================== */
+const toDateVal = md => '2000-' + md, fromDateVal = v => v ? v.slice(5) : '';
+PAGES.params = {
+  render() {
+    const st = S.settings, tot = totalArea(), diff = tot - st.target;
+    return `${topbar('Paramètres', 'Structure de l’exploitation, calendrier cultural, sauvegardes', '')}
+    <div class="card"><div class="row"><h3>Exploitation</h3><span class="sp"></span><span class="pill" style="background:${Math.abs(diff) < 0.05 ? '#e1f3e5' : '#fdf1d8'};color:${Math.abs(diff) < 0.05 ? 'var(--ok)' : 'var(--warn)'}">${nf(tot, 2)} ha saisis / objectif ${nf(st.target, 2)} ha</span></div>
+      <div class="fields mt2"><label class="f">Nom de l’exploitation<input type="text" data-s="farm" value="${esc(st.farm)}"></label><label class="f">Surface totale visée (ha)<input type="number" step="any" data-s="target" value="${st.target}"></label>
+        <label class="f">Latitude (météo auto)<input type="number" step="any" data-s="lat" value="${st.lat}" placeholder="ex. 30.4"></label><label class="f">Longitude<input type="number" step="any" data-s="lon" value="${st.lon}" placeholder="ex. -9.6"></label></div></div>
+    <div class="card mt"><h3>Générateur rapide de parcelles</h3><div class="hint">Crée d’un coup toutes les parcelles d’une exploitation (ex. Asperge 1 : N parcelles de 6,5 ha, 6 vannes chacune). Tu pourras ensuite ajuster chaque parcelle (ex. 6,6 ha).</div>
+      <div class="fields"><label class="f">Exploitation<input type="text" id="g-site" placeholder="Asperge 1"></label><label class="f">Nb de parcelles<input type="number" min="1" id="g-n" value="8"></label><label class="f">Surface / parcelle (ha)<input type="number" step="any" id="g-a" value="6.5"></label><label class="f">Vannes / parcelle<input type="number" min="1" id="g-v" value="6"></label><label class="f">Préfixe des noms<input type="text" id="g-p" value="P"></label></div>
+      <div class="row mt2"><button class="btn" data-act="gen">${ico('plus')} Ajouter ces parcelles</button><span class="small muted" id="g-prev"></span></div></div>
+    <div class="card mt"><div class="row"><h3>Parcelles & vannes</h3><span class="sp"></span><button class="btn sm sec" data-act="addp">${ico('plus')} Ajouter une parcelle</button></div>
+      ${S.sites.map(s => { const ps = S.parcels.filter(p => p.siteId === s.id); return `<div class="site-h"><input class="inp" style="max-width:260px;font-weight:700" data-site="${s.id}" value="${esc(s.name)}"><small>${nf(sum(ps.map(p => p.area)), 2)} ha · ${ps.length} parcelles</small><span class="sp"></span><button class="btn sm ghost" data-act="del-site" data-a="${s.id}">${ico('trash')} Supprimer l’exploitation</button></div>
+        <div class="scroll"><table class="t"><thead><tr><th>Nom</th><th>Surface (ha)</th><th>Vannes</th><th>Surface / vanne</th><th>Exploitation</th><th></th></tr></thead><tbody>${ps.map(p => `<tr><td><input class="inp" style="width:120px" data-pp="${p.id}" data-k="name" value="${esc(p.name)}"></td><td><input class="inp" type="number" step="any" style="width:110px" data-pp="${p.id}" data-k="area" value="${p.area}"></td><td><input class="inp" type="number" min="1" style="width:90px" data-pp="${p.id}" data-k="nv" value="${p.nv}"></td><td class="num">${nf(vArea(p), 4)} ha</td><td><select class="inp" style="width:auto" data-pp="${p.id}" data-k="siteId">${S.sites.map(x => `<option value="${x.id}" ${x.id === p.siteId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></td><td><button class="btn sm ghost" data-act="del-p" data-a="${p.id}">${ico('trash')}</button></td></tr>`).join('')}</tbody></table></div>`; }).join('') || '<div class="empty">Aucune parcelle. Utilise le générateur ci-dessus.</div>'}
+    </div>
+    <div class="card mt"><h3>Calendrier cultural</h3><div class="hint">Les stades se répètent chaque année automatiquement (années suivantes incluses). Adapte les dates à ta conduite : récolte 1, végétation, récolte 2, repos…</div>
+      <div class="scroll"><table class="t"><thead><tr><th>Stade</th><th>Du</th><th>Au</th><th>Nature</th><th>Couleur</th><th></th></tr></thead><tbody>${st.stages.map(s => `<tr><td><input class="inp" style="min-width:200px" data-st="${s.id}" data-k="name" value="${esc(s.name)}"></td><td><input class="inp" type="date" style="width:auto" data-st="${s.id}" data-k="from" value="${toDateVal(s.from)}"></td><td><input class="inp" type="date" style="width:auto" data-st="${s.id}" data-k="to" value="${toDateVal(s.to)}"></td><td><select class="inp" style="width:auto" data-st="${s.id}" data-k="kind">${optList([['recolte', 'Récolte'], ['veg', 'Végétation'], ['repos', 'Repos']], s.kind)}</select></td><td><input type="color" data-st="${s.id}" data-k="color" value="${s.color}" style="width:44px;height:36px;border:0;background:none"></td><td><button class="btn sm ghost" data-act="del-stage" data-a="${s.id}">${ico('trash')}</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="row mt2"><button class="btn sm sec" data-act="add-stage">${ico('plus')} Ajouter un stade</button></div><div class="mt2">${yearTimeline(today())}</div></div>
+    <div class="card mt"><h3>Sauvegarde & données</h3><div class="hint">Les données sont stockées sur cet appareil. Fais une copie régulière (et avant de changer de téléphone).</div>
+      <div class="row"><button class="btn" data-act="backup">${ico('download')} Télécharger la sauvegarde (.json)</button><label class="btn sec" style="cursor:pointer">${ico('upload')} Restaurer une sauvegarde<input type="file" accept=".json,application/json" id="restore" hidden></label><button class="btn sec" data-act="exp-all">${ico('download')} Tout le journal (CSV)</button><span class="sp"></span><button class="btn danger sm" data-act="reset">Tout effacer</button></div>
+      <div class="small muted mt2">${S.records.length} saisies · ${Object.keys(S.meteo).length} jours météo · ${S.roots.length} mesures Brix/yeux${storageOK ? '' : ' · ⚠ stockage local indisponible'}</div></div>`;
+  },
+  mount() {
+    bindSettings();
+    const prev = () => { const n = num($('#g-n').value) || 0, a = num($('#g-a').value) || 0; $('#g-prev').textContent = `= ${nf(n * a, 2)} ha ajoutés (total après ajout : ${nf(totalArea() + n * a, 2)} ha sur ${nf(S.settings.target, 1)})`; };
+    ['g-n', 'g-a'].forEach(i => $('#' + i).oninput = prev); prev();
+    $$('[data-pp]').forEach(el => el.onchange = () => { const p = P(el.dataset.pp), k = el.dataset.k; if (k === 'area') p.area = Math.max(0, num(el.value) || 0); else if (k === 'nv') p.nv = Math.max(1, Math.round(num(el.value) || 1)); else p[k] = el.value; save(); render(); updateBadge(); });
+    $$('[data-site]').forEach(el => el.onchange = () => { SITE(el.dataset.site).name = el.value.trim() || 'Exploitation'; save(); render(); });
+    $$('[data-st]').forEach(el => el.onchange = () => { const s = S.settings.stages.find(x => x.id === el.dataset.st), k = el.dataset.k; s[k] = (k === 'from' || k === 'to') ? (fromDateVal(el.value) || s[k]) : el.value; save(); render(); });
+    $('#restore').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try { const j = JSON.parse(await f.text()); if (!j.parcels || !j.settings) throw 0; if (!(await confirmBox('Remplacer toutes les données actuelles par cette sauvegarde ?', 'Restaurer'))) return; S = j; load2(); save(); render(); toast('Sauvegarde restaurée', 'ok'); } catch (err) { toast('Fichier de sauvegarde invalide', 'err'); }
+    };
+  }
+};
+function load2() { const d = defaultState(); S.settings = { ...d.settings, ...S.settings }; for (const k of ['sites', 'parcels', 'records', 'roots', 'programs']) S[k] = S[k] || []; S.meteo = S.meteo || {}; S.notified = S.notified || {}; }
+ACT.gen = () => {
+  const name = $('#g-site').value.trim(), n = Math.round(num($('#g-n').value) || 0), a = num($('#g-a').value), v = Math.round(num($('#g-v').value) || 0), pre = $('#g-p').value.trim();
+  if (!name || n < 1 || !a || v < 1) { toast('Renseigne exploitation, nombre, surface et vannes', 'err'); return; }
+  let s = S.sites.find(x => x.name.toLowerCase() === name.toLowerCase()); if (!s) { s = { id: uid(), name }; S.sites.push(s); }
+  const start = S.parcels.filter(p => p.siteId === s.id).length;
+  for (let i = 1; i <= n; i++) S.parcels.push({ id: uid(), siteId: s.id, name: `${pre}${start + i}`, area: a, nv: v });
+  save(); render(); updateBadge(); toast(`${n} parcelles ajoutées à « ${s.name} »`, 'ok');
+};
+ACT.addp = async () => {
+  if (!S.sites.length) { toast('Crée d’abord une exploitation avec le générateur', 'err'); return; }
+  S.parcels.push({ id: uid(), siteId: S.sites[0].id, name: 'P' + (S.parcels.length + 1), area: 6.5, nv: 6 }); save(); render();
+};
+ACT['del-p'] = async el => {
+  const p = P(el.dataset.a), n = S.records.filter(r => r.t[p.id]).length;
+  if (await confirmBox(`Supprimer la parcelle ${esc(p.name)} ?${n ? ` ${n} saisie(s) y font référence : elles resteront dans le journal mais ne seront plus cartographiées.` : ''}`, 'Supprimer')) { S.parcels = S.parcels.filter(x => x.id !== p.id); save(); render(); updateBadge(); }
+};
+ACT['del-site'] = async el => {
+  const s = SITE(el.dataset.a), n = S.parcels.filter(p => p.siteId === s.id).length;
+  if (await confirmBox(`Supprimer l’exploitation « ${esc(s.name)} » et ses ${n} parcelle(s) ?`, 'Supprimer')) { S.parcels = S.parcels.filter(p => p.siteId !== s.id); S.sites = S.sites.filter(x => x.id !== s.id); save(); render(); updateBadge(); }
+};
+ACT['add-stage'] = () => { S.settings.stages.push({ id: uid(), name: 'Nouveau stade', from: '01-01', to: '01-31', kind: 'veg', color: '#8bbf5a' }); save(); render(); };
+ACT['del-stage'] = async el => { if (await confirmBox('Supprimer ce stade ?', 'Supprimer')) { S.settings.stages = S.settings.stages.filter(s => s.id !== el.dataset.a); save(); render(); } };
+ACT.backup = () => { download(`sauvegarde_asperge_${today()}.json`, JSON.stringify(S, null, 1), 'application/json'); toast('Sauvegarde téléchargée', 'ok'); };
+ACT['exp-all'] = () => { UI.range = { from: '2000-01-01', to: '2099-12-31' }; ACT['exp-journal'](); UI.range = { from: weekStart(today()), to: addDays(weekStart(today()), 6) }; };
+ACT.reset = async () => {
+  const r = await modal({ title: 'Tout effacer ?', body: '<p>Cette action supprime <b>toutes</b> les données (structure, saisies, météo, mesures). Pense à télécharger une sauvegarde avant.</p><label class="f mt2">Tape EFFACER pour confirmer<input type="text" id="rs-in"></label>', actions: [{ label: 'Annuler', cls: 'sec', v: false }, { label: 'Tout effacer', cls: 'danger', fn: ov => $('#rs-in', ov).value.trim().toUpperCase() === 'EFFACER' ? true : (toast('Tape EFFACER', 'err'), false) }] });
+  if (r) { S = defaultState(); save(); render(); updateBadge(); toast('Données effacées'); }
+};
+ACT.nav = el => { location.hash = el.dataset.a; };
+</script>
+<script>'use strict';
+/* =====================================================================
+   APP : coque, routeur, splash, notifications, démarrage
+   ===================================================================== */
+const NAV = [['home', 'Accueil', 'home'], ['saisie', 'Saisie', 'pen'], ['carte', 'Cartes', 'map'], ['suivi', 'Météo & Brix', 'cloud'], ['analyse', 'Analyse', 'chart'], ['rappels', 'Rappels', 'bell'], ['params', 'Paramètres', 'gear']];
+
+function buildShell() {
+  $('#side').innerHTML = `<div class="brand"><div class="logo"><svg viewBox="0 0 48 48" width="28" height="28"><rect x="10" y="20" width="6" height="20" rx="3" fill="#7cc06a"/><ellipse cx="13" cy="19" rx="4" ry="7" fill="#b890ee"/><rect x="21" y="12" width="6" height="28" rx="3" fill="#7cc06a"/><ellipse cx="24" cy="11" rx="4.5" ry="8" fill="#b890ee"/><rect x="32" y="22" width="6" height="18" rx="3" fill="#7cc06a"/><ellipse cx="35" cy="21" rx="4" ry="6.5" fill="#b890ee"/></svg></div><div><b>Asperge</b><small>Pilotage cultural</small></div></div>
+  <nav class="nav">${NAV.map(([id, l, ic]) => `<a href="#${id}" data-nav="${id}">${ico(ic)}<span>${l}</span>${id === 'rappels' ? '<span class="badge" hidden></span>' : ''}</a>`).join('')}</nav>
+  <div class="foot"><b id="foot-farm"></b><br><span id="foot-area"></span></div>`;
+  $('#tabbar').innerHTML = NAV.map(([id, l, ic]) => `<a href="#${id}" data-nav="${id}">${ico(ic)}<span>${l.split(' ')[0]}</span>${id === 'rappels' ? '<span class="badge" hidden></span>' : ''}</a>`).join('');
+}
+function updateBadge() {
+  const n = S.parcels.length ? computeAlerts().filter(a => a.lv === 'danger' || a.lv === 'warn').length : 0;
+  $$('[data-nav="rappels"] .badge').forEach(b => { b.hidden = !n; b.textContent = n; });
+  const f = $('#foot-farm'); if (f) { f.textContent = S.settings.farm; $('#foot-area').textContent = `${nf(totalArea(), 1)} ha · ${S.parcels.length} parcelles · ${totalVannes()} vannes`; }
+}
+function render() {
+  const y = window.scrollY; const pg = PAGES[UI.page];
+  $('#view').innerHTML = pg.render(); if (pg.mount) pg.mount();
+  $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === UI.page));
+  updateBadge(); window.scrollTo(0, y);
+}
+function route() {
+  const [pg, ...a] = (location.hash.slice(1) || 'home').split(':');
+  if (!PAGES[pg]) { location.hash = '#home'; return; }
+  UI.page = pg;
+  if (pg === 'carte' && a[0] && LAYERS.some(l => l.id === a[0])) {
+    UI.map.layer = a[0]; UI.map.match = '';
+    if (a[0] === 'since') { UI.map.stype = a[1] || 'traitement'; UI.map.smatch = decodeURIComponent(a[2] || ''); }
+    if (['since', 'dar'].includes(a[0])) UI.range = { from: addDays(today(), -6), to: today() };
+  }
+  if (pg === 'saisie' && a[0] && TYPES[a[0]]) { UI.type = a[0]; UI.vals = defaultVals(a[0]); UI.editId = null; UI.date = today(); }
+  if (pg === 'suivi' && ['meteo', 'racines'].includes(a[0])) UI.suivi.tab = a[0];
+  render(); window.scrollTo(0, 0);
+}
+
+/* ---------- notifications ---------- */
+async function notify(title, body, hash = '#home') {
+  try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(title, { body, icon: 'icons/icon.svg', badge: 'icons/icon.svg', tag: 'asperge-' + title, data: { hash } }); return; } } catch (e) { }
+  try { new Notification(title, { body, icon: 'icons/icon.svg' }); } catch (e) { }
+}
+function tick() {
+  if (!S.settings.notif || !('Notification' in window) || Notification.permission !== 'granted' || !S.parcels.length) return;
+  const t = today(), now = new Date().toTimeString().slice(0, 5); let dirty = false;
+  if (now >= S.settings.remindTime && !S.notified[t + 'r'] && !S.records.some(r => r.date === t)) { notify('Journal du jour vide', 'Pense à saisir traitements, irrigation, fertigation et météo.', '#saisie'); S.notified[t + 'r'] = 1; dirty = true; }
+  if (now >= S.settings.morningTime && !S.notified[t + 'm']) {
+    const al = computeAlerts().filter(a => a.lv === 'danger' || a.lv === 'warn');
+    if (al.length) notify(`${al.length} point(s) à traiter aujourd’hui`, al.slice(0, 3).map(a => a.t).join(' • '), '#rappels');
+    S.notified[t + 'm'] = 1; dirty = true;
+  }
+  if (dirty) { Object.keys(S.notified).filter(k => k.slice(0, 10) < addDays(t, -10)).forEach(k => delete S.notified[k]); save(); }
+}
+
+/* ---------- splash ---------- */
+function buildSplash() {
+  const el = $('#splash'); let seen = false; try { seen = sessionStorage.getItem('asperge-splash'); sessionStorage.setItem('asperge-splash', '1'); } catch (e) { }
+  if (seen) { el.remove(); return; }
+  const VX = 200, VY = 112; let g = '';
+  g += `<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a2018"/><stop offset=".55" stop-color="#1f5a47"/><stop offset=".85" stop-color="#d9a76a"/><stop offset="1" stop-color="#f7dba2"/></linearGradient><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3322"/><stop offset="1" stop-color="#1a110b"/></linearGradient><radialGradient id="sn"><stop offset="0" stop-color="#fff2c9"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient></defs>`;
+  g += `<rect width="400" height="300" fill="url(#sk)"/><circle class="sunrise" cx="${VX}" cy="${VY}" r="70" fill="url(#sn)"/><circle class="sunrise" cx="${VX}" cy="${VY}" r="22" fill="#fff1c4"/>`;
+  g += `<rect y="${VY}" width="400" height="${300 - VY}" fill="url(#gr)"/>`;
+  const rows = []; for (let k = -7; k <= 7; k++) rows.push(k);
+  rows.forEach(k => { const bx = VX + k * 82; g += `<polygon points="${VX - 1},${VY} ${VX + 1},${VY} ${bx + 30},300 ${bx - 30},300" fill="#6b4a30" opacity=".75"/>`; });
+  const sp = [];
+  rows.forEach(k => { const bx = VX + k * 82; for (let i = 0; i < 9; i++) { const t = .1 + i * .105; sp.push({ t, k, x: VX + (bx - VX) * t, y: VY + (300 - VY) * t }); } });
+  sp.sort((a, b) => a.t - b.t).forEach(s => {
+    const h = 5 + 54 * Math.pow(s.t, 1.7), w = 1.6 + 9.5 * Math.pow(s.t, 1.45), d = ((1 - s.t) * 1.1 + (s.k + 7) * 0.035).toFixed(2);
+    g += `<g transform="translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})"><g class="spear" style="--d:${d}s"><rect x="${(-w / 2).toFixed(2)}" y="${(-h).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(w / 2).toFixed(2)}" fill="#6bbf59"/><ellipse cx="0" cy="${(-h).toFixed(2)}" rx="${(w * .66).toFixed(2)}" ry="${(w * 1.25).toFixed(2)}" fill="#8e5bd1"/></g></g>`;
+  });
+  el.innerHTML = `<svg class="scene" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${g}</svg>
+  <div class="txt"><div class="kick">Méthode de pilotage cultural</div><h1>Asper<em>ge</em></h1><div class="sub">Journal · Cartes par vanne · Météo & Brix · Rappels</div></div>
+  <button class="enter">Entrer dans l’exploitation</button>`;
+  const hide = () => { el.classList.add('off'); setTimeout(() => el.remove(), 800); };
+  el.onclick = hide; setTimeout(hide, 4800);
+}
+
+/* ---------- démarrage ---------- */
+load();
+buildShell();
+buildSplash();
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const f = ACT[a.dataset.act]; if (f) { e.preventDefault(); f(a, e); }
+});
+window.addEventListener('hashchange', route);
+route();
+setInterval(tick, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); updateBadge(); } }); setTimeout(tick, 3000);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => { });
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.goto) location.hash = e.data.goto; });
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+</script>
+</body>
+</html>
