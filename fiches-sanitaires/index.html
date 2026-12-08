@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiches Sanitaires Verger</title>
+<meta name="claude:search" content="Fiches sanitaires illustrées pour trois cultures: agrumes, asperge et amandier. Chaque ravageur, maladie ou rongeur a sa fiche avec cycle biologique, stade de la culture touché, calendrier d'apparition, plages de température et d'humidité, et conditions de propagation. Page responsive avec calendrier croisé par culture, proche d'un guide de protection des cultures.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: culture selector on top, cross calendar (phenology x ennemis), then one fiche card per ennemi */
+:root{
+  --paper:#f7f8f5;
+  --card:#ffffff;
+  --ink:#1c2a22;
+  --muted:#5b6a60;
+  --line:#dfe4dc;
+  --c:#e8830c;          /* accent of the selected culture */
+  --font-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --warn:#c0392b;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#141b17;--card:#1b2420;--ink:#e8eee9;--muted:#9aaa9f;--line:#2c3832;--warn:#ff7b6b;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#141b17;--card:#1b2420;--ink:#e8eee9;--muted:#9aaa9f;--line:#2c3832;--warn:#ff7b6b;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;line-height:1.15}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header.top{padding:28px 0 8px}
+header.top h1{font-size:clamp(26px,5vw,40px);font-weight:800;letter-spacing:-.01em}
+header.top p{color:var(--muted);max-width:68ch;margin:8px 0 0}
+
+/* culture selector */
+.cultures{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}
+.cbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);min-width:0}
+.cbtn:focus-visible{outline:3px solid var(--cc);outline-offset:2px}
+.cbtn[aria-selected="true"]{border-color:var(--cc);box-shadow:0 0 0 3px color-mix(in srgb,var(--cc) 22%,transparent)}
+.cbtn .ico{flex:none;width:48px;height:48px;border-radius:12px;background:color-mix(in srgb,var(--cc) 16%,var(--card));color:var(--cc);display:grid;place-items:center}
+.cbtn .ico svg{width:30px;height:30px}
+.cbtn b{font-family:var(--font-display);font-size:18px;display:block}
+.cbtn small{color:var(--muted);display:block}
+
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:4px 0 14px}
+.filters{display:flex;flex-wrap:wrap;gap:8px}
+.fbtn{all:unset;cursor:pointer;padding:6px 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-weight:500;font-size:14px}
+.fbtn:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.fbtn[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:#fff}
+.note{color:var(--muted);font-size:13px}
+
+/* cross calendar */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:22px}
+.panel h2{font-size:20px;margin-bottom:4px}
+.scroll{overflow-x:auto;margin-top:12px}
+.cal{min-width:720px;display:grid;grid-template-columns:200px repeat(12,1fr);gap:3px;align-items:stretch}
+.cal .mh{font-size:12px;text-align:center;color:var(--muted);font-weight:600;padding-bottom:2px}
+.cal .rl{font-size:13px;font-weight:500;display:flex;align-items:center;gap:6px;padding-right:8px}
+.cal .rl i{font-style:normal;font-size:11px;color:var(--muted)}
+.cal .ph{background:color-mix(in srgb,var(--c) 14%,var(--card));border:1px solid color-mix(in srgb,var(--c) 40%,transparent);border-radius:6px;font-size:11px;font-weight:600;padding:4px 6px;text-align:center;display:flex;align-items:center;justify-content:center;min-height:30px}
+.cal .cell{height:22px;border-radius:4px;background:color-mix(in srgb,var(--ink) 6%,var(--card))}
+.cal .i1{background:color-mix(in srgb,var(--c) 28%,var(--card))}
+.cal .i2{background:color-mix(in srgb,var(--c) 60%,var(--card))}
+.cal .i3{background:var(--c)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:10px;align-items:center}
+.legend span.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+
+/* fiches */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:18px;margin-bottom:40px}
+.fiche{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.fh{display:flex;gap:14px;align-items:flex-start}
+.pic{flex:none;width:84px;height:84px;border-radius:14px;background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--c);display:grid;place-items:center}
+.pic svg{width:62px;height:62px}
+.fh h3{font-size:21px;font-weight:700}
+.fh .lat{font-style:italic;color:var(--muted);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.chip.t-ravageur{background:#fdecea;color:#9b2c20;border-color:#f3c7c1}
+.chip.t-maladie{background:#efe9fb;color:#5a3a9a;border-color:#d8cbf2}
+.chip.t-rongeur{background:#fff2d9;color:#8a5a00;border-color:#f1d9a3}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .chip.t-ravageur{background:#3a1d1a;color:#ffb3a8;border-color:#5a2c27}
+  :root:not([data-theme="light"]) .chip.t-maladie{background:#2a2142;color:#cbb8f5;border-color:#40336b}
+  :root:not([data-theme="light"]) .chip.t-rongeur{background:#38290c;color:#f5cf84;border-color:#5a4416}
+}
+:root[data-theme="dark"] .chip.t-ravageur{background:#3a1d1a;color:#ffb3a8;border-color:#5a2c27}
+:root[data-theme="dark"] .chip.t-maladie{background:#2a2142;color:#cbb8f5;border-color:#40336b}
+:root[data-theme="dark"] .chip.t-rongeur{background:#38290c;color:#f5cf84;border-color:#5a4416}
+
+.sec h4{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.sec p,.sec ul{margin:0}
+.sec ul{padding-left:18px}
+.sec li{margin:2px 0}
+.stage{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.stage b{color:var(--c)}
+
+/* cycle */
+.cycle{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(110px,1fr);gap:0;overflow-x:auto;padding-bottom:4px}
+.step{position:relative;padding:8px 10px 8px 12px;background:color-mix(in srgb,var(--c) 10%,var(--card));border:1px solid color-mix(in srgb,var(--c) 30%,var(--line));margin-right:-1px}
+.step:first-child{border-radius:10px 0 0 10px}
+.step:last-child{border-radius:0 10px 10px 0}
+.step .n{font-size:11px;color:var(--c);font-weight:700}
+.step .s{font-weight:600;font-size:13px;line-height:1.25}
+.step .d{font-size:12px;color:var(--muted);margin-top:2px}
+.total{font-size:13px;color:var(--muted);margin-top:6px}
+
+/* mini calendar */
+.mini{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+.mini div{height:26px;border-radius:4px;background:color-mix(in srgb,var(--ink) 6%,var(--card));font-size:10px;display:grid;place-items:center;color:var(--muted);font-weight:600}
+.mini .i1{background:color-mix(in srgb,var(--c) 28%,var(--card));color:var(--ink)}
+.mini .i2{background:color-mix(in srgb,var(--c) 60%,var(--card));color:var(--ink)}
+.mini .i3{background:var(--c);color:#fff}
+
+/* gauges */
+.gauges{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.gauge .lbl{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;gap:8px}
+.gauge .lbl b{font-weight:600}
+.track{position:relative;height:14px;border-radius:7px;background:color-mix(in srgb,var(--ink) 8%,var(--card))}
+.track .lim{position:absolute;top:0;bottom:0;border-radius:7px;background:color-mix(in srgb,var(--c) 30%,var(--card))}
+.track .opt{position:absolute;top:0;bottom:0;border-radius:7px;background:var(--c)}
+.ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.gk{font-size:12px;color:var(--muted);margin-top:4px}
+.gauge.na{grid-column:1/-1;font-size:13px;color:var(--muted);background:color-mix(in srgb,var(--ink) 5%,var(--card));padding:8px 10px;border-radius:8px}
+@media (max-width:640px){
+  .cultures{grid-template-columns:1fr}
+  .gauges{grid-template-columns:1fr}
+  .pic{width:68px;height:68px}.pic svg{width:50px;height:50px}
+}
+.foot{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding:18px 0 40px}
+.lutte li strong{font-weight:600}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="p-fly" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="32" cy="38" rx="8" ry="14" fill="currentColor" fill-opacity=".2"/><circle cx="32" cy="19" r="6"/><ellipse cx="17" cy="32" rx="11" ry="6" transform="rotate(-25 17 32)" fill="currentColor" fill-opacity=".08"/><ellipse cx="47" cy="32" rx="11" ry="6" transform="rotate(25 47 32)" fill="currentColor" fill-opacity=".08"/><path d="M26 28l-8-3M38 28l8-3M25 40l-9 4M39 40l9 4M28 14l-3-6M36 14l3-6M30 36h4M30 42h4"/></g></symbol>
+    <symbol id="p-scale" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="32" cy="32" r="22" fill="currentColor" fill-opacity=".12"/><circle cx="32" cy="32" r="15"/><circle cx="32" cy="32" r="8"/><circle cx="32" cy="32" r="2" fill="currentColor"/></g></symbol>
+    <symbol id="p-miner" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 52C10 24 28 8 56 8c0 28-16 46-46 44z" fill="currentColor" fill-opacity=".12"/><path d="M14 50c10-12 16-18 36-38"/><path d="M22 40c4-6 6 2 10-4s6 0 10-6 4-2 7-8" stroke-dasharray="1 5"/></g></symbol>
+    <symbol id="p-aphid" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 12c10 0 16 10 16 22s-6 20-16 20-16-8-16-20S22 12 32 12z" fill="currentColor" fill-opacity=".18"/><circle cx="32" cy="14" r="5"/><path d="M28 9l-6-5M36 9l6-5M18 30l-9-3M18 40l-9 3M46 30l9-3M46 40l9 3M22 50l-6 9M42 50l6 9M25 56h0M32 54v6"/></g></symbol>
+    <symbol id="p-spot" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 54C8 24 26 8 56 8c0 30-18 48-48 46z" fill="currentColor" fill-opacity=".1"/><path d="M12 50L40 22"/><circle cx="38" cy="38" r="4" fill="currentColor"/><circle cx="26" cy="30" r="3" fill="currentColor"/><circle cx="46" cy="24" r="3.5" fill="currentColor"/><circle cx="20" cy="42" r="2.5" fill="currentColor"/></g></symbol>
+    <symbol id="p-drop" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6c10 14 16 22 16 30a16 16 0 0 1-32 0c0-8 6-16 16-30z" fill="currentColor" fill-opacity=".18"/><path d="M32 40v18M32 50l-8 6M32 50l8 6M32 44l-10 4M32 44l10 4"/></g></symbol>
+    <symbol id="p-beetle" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="32" cy="38" rx="14" ry="19" fill="currentColor" fill-opacity=".2"/><path d="M32 20v36"/><circle cx="32" cy="14" r="6"/><path d="M28 9l-5-6M36 9l5-6M19 30l-9-4M18 40l-10 2M19 50l-8 7M45 30l9-4M46 40l10 2M45 50l8 7"/></g></symbol>
+    <symbol id="p-thrips" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M32 8c3 0 4 4 4 8v28c0 6-2 12-4 12s-4-6-4-12V16c0-4 1-8 4-8z" fill="currentColor" fill-opacity=".2"/><path d="M28 24L10 18M28 30L8 28M28 36L10 40M36 24l18-6M36 30l20-2M36 36l18 4" stroke-width="2"/><path d="M29 8l-5-4M35 8l5-4"/></g></symbol>
+    <symbol id="p-cater" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="48" cy="26" r="8" fill="currentColor" fill-opacity=".25"/><circle cx="34" cy="34" r="8" fill="currentColor" fill-opacity=".2"/><circle cx="21" cy="40" r="7.5" fill="currentColor" fill-opacity=".15"/><circle cx="10" cy="46" r="6.5" fill="currentColor" fill-opacity=".1"/><path d="M52 18l4-6M44 18l-3-6M34 42v6M21 47v5M10 52v4M48 34v6"/></g></symbol>
+    <symbol id="p-mite" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><ellipse cx="32" cy="34" rx="14" ry="16" fill="currentColor" fill-opacity=".2"/><circle cx="32" cy="14" r="4"/><path d="M19 26l-12-8M18 34l-13 0M19 42l-12 8M20 48l-8 10M45 26l12-8M46 34h13M45 42l12 8M44 48l8 10"/></g></symbol>
+    <symbol id="p-rodent" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 42c0-12 10-20 22-20 8 0 14 4 18 10l6 4-6 4c-2 6-8 10-16 10H18c-4 0-6-3-6-8z" fill="currentColor" fill-opacity=".18"/><circle cx="46" cy="30" r="2" fill="currentColor"/><circle cx="26" cy="22" r="6" fill="currentColor" fill-opacity=".12"/><path d="M12 44c-4 0-8-2-10-8"/><path d="M58 36l4 1M57 33l5-2"/></g></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Fiches sanitaires : agrumes, asperge, amandier</h1>
+    <p>Une fiche par ennemi de la culture : cycle biologique, stade touché, période d'apparition, plages de température et d'humidité, et conditions qui favorisent sa propagation. Choisissez une culture, filtrez par type, puis lisez les fiches.</p>
+  </header>
+
+  <div class="cultures" role="tablist" aria-label="Culture" id="tabs"></div>
+
+  <div class="bar">
+    <div class="filters" id="filters" role="group" aria-label="Type d'ennemi"></div>
+    <div class="note" id="count"></div>
+  </div>
+
+  <section class="panel" aria-labelledby="calt">
+    <h2 id="calt">Calendrier croisé</h2>
+    <div class="note">Ligne du haut : stades de la culture. Lignes suivantes : intensité de présence de chaque ennemi, mois par mois.</div>
+    <div class="scroll"><div class="cal" id="cal"></div></div>
+    <div class="legend">
+      <span><span class="sw" style="background:color-mix(in srgb,var(--ink) 8%,var(--card))"></span>Absent ou négligeable</span>
+      <span><span class="sw" style="background:color-mix(in srgb,var(--c) 28%,var(--card))"></span>Présence faible</span>
+      <span><span class="sw" style="background:color-mix(in srgb,var(--c) 60%,var(--card))"></span>Présence moyenne</span>
+      <span><span class="sw" style="background:var(--c)"></span>Pic de risque</span>
+    </div>
+  </section>
+
+  <main class="grid" id="fiches"></main>
+
+  <div class="foot">
+    Les valeurs de température, d'humidité et de dates sont des repères issus de la littérature technique pour le climat méditerranéen et marocain. Elles varient selon la variété, la région et l'année : calez-les sur vos relevés de station et sur le piégeage de vos parcelles. Les pictogrammes sont schématiques et ne remplacent pas une photo de terrain pour l'identification. Aucune dose ni matière active n'est indiquée : suivez l'homologation en vigueur et les conseils de votre technicien.
+  </div>
+</div>
+
+<script>
+const MONTHS=["J","F","M","A","M","J","J","A","S","O","N","D"];
+const MONTHS_L=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
+
+const CULTURES={
+  agrumes:{
+    name:"Agrumes", sub:"Oranger, clémentinier, citronnier", color:"#e8830c",
+    icon:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="18" r="10" fill="currentColor" fill-opacity=".15"/><path d="M16 8c0-3 2-5 5-5-1 3-2 5-5 5zM16 18V8M16 18l-7 5M16 18l7 5M16 18h10M16 18H6"/></svg>',
+    phases:[[0,0,"Récolte"],[1,3,"Floraison"],[4,4,"Nouaison"],[5,8,"Grossissement du fruit"],[9,9,"Véraison"],[10,11,"Récolte"]],
+    note:"Trois poussées de végétation par an : printemps, été et automne. Ce sont elles que visent mineuse et pucerons."
+  },
+  asperge:{
+    name:"Asperge", sub:"Asperge verte", color:"#5e9b2f",
+    icon:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 29V15c0-3 2-6 2-9 0 3 2 6 2 9v14z" fill="currentColor" fill-opacity=".15"/><path d="M19 29V12c0-3 2-6 2-9 0 3 2 6 2 9v17z" fill="currentColor" fill-opacity=".15"/><path d="M8 29h18"/></svg>',
+    phases:[[0,0,"Repos"],[1,4,"Récolte des turions"],[5,9,"Fougère : reconstitution de la griffe"],[10,11,"Sénescence"]],
+    note:"Deux fenêtres de risque : les turions pendant la récolte (dégâts visibles sur le produit) et la fougère en été (qui nourrit la griffe pour l'année suivante)."
+  },
+  amandier:{
+    name:"Amandier", sub:"Prunus dulcis", color:"#b5654f",
+    icon:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 29C9 25 7 17 10 11c2-4 5-7 6-8 1 1 4 4 6 8 3 6 1 14-6 18z" fill="currentColor" fill-opacity=".15"/><path d="M16 29V10M16 18l-4-4M16 22l5-5"/></svg>',
+    phases:[[0,0,"Repos"],[1,1,"Floraison"],[2,2,"Nouaison"],[3,4,"Croissance du fruit"],[5,6,"Remplissage de l'amande"],[7,8,"Maturation et récolte"],[9,9,"Chute des feuilles"],[10,11,"Repos"]],
+    note:"La floraison très précoce (février) expose l'arbre aux maladies de fleurs. En été, le stress hydrique et la chaleur favorisent acariens et capnode."
+  }
+};
+
+/* t = [limite basse, opt bas, opt haut, limite haute] en °C ; h = idem en % HR. null = non applicable */
+const ENNEMIS=[
+{id:"ceratite",cultures:["agrumes"],type:"ravageur",pic:"p-fly",name:"Cératite",latin:"Ceratitis capitata (mouche méditerranéenne des fruits)",
+ stade:"Fruit à partir de la véraison (changement de couleur) jusqu'à la récolte. Les variétés tardives sont les plus exposées.",
+ cycle:[["Œuf","2 à 4 j","Sous l'écorce du fruit"],["Larve","6 à 10 j","Dans la pulpe, 3 stades"],["Pupe","8 à 12 j","Dans le sol"],["Adulte","1 à 2 mois","Vol et ponte"]],
+ total:"21 à 30 jours à 25 °C. De 3 à 6 générations par an.",
+ act:[0,0,0,0,1,1,1,2,3,3,3,1],
+ t:[10,22,28,35],h:[40,60,80,90],
+ degats:["Piqûres de ponte puis fruit pourri de l'intérieur","Chute prématurée des fruits","Rejet à l'export (quarantaine)"],
+ fav:["Automne doux avec fruits mûrs sur l'arbre","Hivers peu rigoureux : les pupes survivent","Vergers mélangeant variétés précoces et tardives","Fruits tombés non ramassés"],
+ lutte:["Piégeage de masse et suivi hebdomadaire","Ramassage des fruits tombés","Récolte rapide des variétés sensibles"]},
+{id:"pourouge",cultures:["agrumes"],type:"ravageur",pic:"p-scale",name:"Pou rouge de Californie",latin:"Aonidiella aurantii (cochenille à bouclier)",
+ stade:"Feuilles, rameaux et fruits, de la nouaison à la maturité. Les fruits piquetés perdent leur valeur commerciale.",
+ cycle:[["Œuf / larve née","1 jour","Femelle ovovivipare"],["Larve mobile","1 à 2 j","Cherche un site de fixation"],["Stades fixés L2 et L3","3 à 4 sem","Bouclier circulaire"],["Femelle adulte","2 à 3 mois","Produit des larves"]],
+ total:"6 à 8 semaines à 25 °C. De 3 à 4 générations par an.",
+ act:[0,0,1,2,2,3,3,3,3,2,1,0],
+ t:[12,24,30,35],h:[40,50,70,80],
+ degats:["Boucliers rouge-brun sur fruits, avec halo vert ou jaune","Dessèchement de rameaux en cas de forte pression","Déclassement des fruits"],
+ fav:["Temps chaud et humidité modérée","Verger dense et mal aéré","Poussière sur le feuillage (freine les auxiliaires)","Traitements à large spectre qui éliminent les parasitoïdes"],
+ lutte:["Suivi des mâles par pièges à phéromone","Taille d'aération","Préserver Aphytis (parasitoïde)"]},
+{id:"mineuse",cultures:["agrumes"],type:"ravageur",pic:"p-miner",name:"Mineuse des agrumes",latin:"Phyllocnistis citrella",
+ stade:"Jeunes feuilles des poussées de végétation (printemps, été, automne). Surtout dangereuse sur jeunes arbres et pépinière.",
+ cycle:[["Œuf","2 à 3 j","Face inférieure d'une jeune feuille"],["Larve","5 à 10 j","Creuse une galerie sinueuse"],["Nymphe","5 à 8 j","Dans le bord replié de la feuille"],["Papillon","1 à 2 sem","Vol nocturne"]],
+ total:"13 à 20 jours en saison chaude.",
+ act:[0,0,2,3,2,1,2,2,3,3,1,0],
+ t:[15,25,30,35],h:[50,60,80,90],
+ degats:["Galeries argentées, feuilles enroulées et déformées","Ralentit la croissance des jeunes arbres","Porte d'entrée pour le chancre bactérien"],
+ fav:["Poussées de végétation fréquentes (fertilisation azotée forte, irrigation)","Temps chaud et humide","Jeunes plantations","Arbres taillés qui repoussent"],
+ lutte:["Décaler azote et taille hors des pics de vol","Suivi des jeunes pousses (taux de feuilles minées)","Auxiliaires parasitoïdes"]},
+{id:"pucerons-agr",cultures:["agrumes"],type:"ravageur",pic:"p-aphid",name:"Pucerons des agrumes",latin:"Aphis spiraecola, Aphis gossypii, Toxoptera aurantii",
+ stade:"Jeunes pousses et boutons floraux au printemps, puis nouvelle poussée d'automne.",
+ cycle:[["Larve (4 stades)","5 à 7 j","Naît vivante (sans œuf)"],["Adulte aptère","10 à 20 j","Se multiplie par parthénogenèse"],["Adulte ailé","Variable","Colonise d'autres arbres"]],
+ total:"10 à 15 jours par génération en conditions favorables. Reproduction très rapide.",
+ act:[0,1,3,3,2,0,0,0,1,2,1,0],
+ t:[8,18,25,30],h:[50,60,80,90],
+ degats:["Feuilles enroulées, pousses déformées","Miellat et fumagine sur feuilles et fruits","Vecteur potentiel de virus (tristeza)"],
+ fav:["Printemps doux (18 à 25 °C)","Pousses tendres, excès d'azote","Fourmis qui protègent les colonies","Peu d'auxiliaires (coccinelles, syrphes)"],
+ lutte:["Observation des pousses (pourcentage d'organes infestés)","Gérer les fourmis","Protéger les auxiliaires"]},
+{id:"phytophthora",cultures:["agrumes"],type:"maladie",pic:"p-drop",name:"Phytophthora (gommose)",latin:"Phytophthora citrophthora, P. nicotianae",
+ stade:"Collet et tronc (gommose), racines (pourriture), fruits du bas de l'arbre (pourriture brune).",
+ cycle:[["Spores de survie","Années","Dans le sol humide"],["Zoospores","Heures","Nagent dans l'eau libre"],["Infection","2 à 5 j","Collet, racines, fruits bas"],["Sporulation","Quelques jours","Nouveau cycle"]],
+ total:"Plusieurs cycles par saison tant que l'eau reste libre sur ou dans le sol.",
+ act:[2,2,2,2,1,0,0,0,1,3,3,3],
+ t:[10,20,28,32],h:[80,90,100,100],
+ degats:["Écoulement de gomme et écorce qui se fendille","Dépérissement des racines, jaunissement du feuillage","Pourriture brune des fruits, odeur rance"],
+ fav:["Sol saturé ou mal drainé","Collet enterré ou touché par l'irrigation","Éclaboussures de pluie sur les fruits bas","Blessures au tronc (outils, désherbage)"],
+ lutte:["Drainage et irrigation localisée loin du tronc","Porte-greffe tolérant","Tailler les branches basses (jupe à 50 cm)"]},
+{id:"alternaria",cultures:["agrumes"],type:"maladie",pic:"p-spot",name:"Alternariose",latin:"Alternaria alternata (pathotype des mandarines)",
+ stade:"Jeunes feuilles, jeunes fruits et fruits en coloration, surtout sur clémentines et hybrides sensibles.",
+ cycle:[["Conidies","Sur tissus morts","Source du champignon"],["Dispersion","Vent et pluie","Quelques heures"],["Infection","8 à 12 h d'humectation","Jeunes tissus"],["Lésions","2 à 3 j","Nouvelles conidies"]],
+ total:"Cycle de 3 à 5 jours quand la rosée ou la pluie persiste.",
+ act:[0,0,1,2,2,1,1,1,2,3,3,1],
+ t:[10,20,28,32],h:[70,85,100,100],
+ degats:["Taches brunes à halo jaune sur feuilles","Chute de jeunes fruits, fentes et taches sur fruits mûrs","Défoliation en cas d'attaque forte"],
+ fav:["Rosées longues et pluies de printemps ou d'automne","Brouillard et irrigation par aspersion","Variétés sensibles","Verger dense qui sèche mal"],
+ lutte:["Aérer par la taille","Éviter l'aspersion sur feuillage","Surveiller après chaque épisode humide"]},
+
+{id:"criocere",cultures:["asperge"],type:"ravageur",pic:"p-beetle",name:"Criocère de l'asperge",latin:"Crioceris asparagi",
+ stade:"Turions pendant la récolte (adulte qui ronge) puis feuillage de la fougère (larves).",
+ cycle:[["Adulte hivernant","Hiver","Sort quand T > 14 °C"],["Œuf","5 à 8 j","Sur turions et rameaux"],["Larve","10 à 14 j","Ronge la fougère"],["Nymphe","10 à 12 j","Dans le sol"]],
+ total:"4 à 5 semaines. De 2 à 3 générations par an.",
+ act:[0,1,3,3,3,2,2,2,1,0,0,0],
+ t:[10,18,26,35],h:[40,55,75,90],
+ degats:["Turions rongés, tachés et courbés","Fougère défoliée : la griffe se reconstitue mal","Rendement en baisse l'année suivante"],
+ fav:["Printemps doux qui réveille les adultes","Parcelles voisines non traitées ou plantes sauvages d'asperge","Débris de fougère non éliminés","Pas de rotation des interventions"],
+ lutte:["Détruire la fougère de fin de saison","Surveiller dès la sortie des adultes","Éliminer les asperges sauvages aux abords"]},
+{id:"thrips",cultures:["asperge"],type:"ravageur",pic:"p-thrips",name:"Thrips",latin:"Frankliniella occidentalis et autres espèces",
+ stade:"Fougère en croissance et turions encore fermés, surtout en été.",
+ cycle:[["Œuf","2 à 4 j","Dans le tissu végétal"],["Larve (2 stades)","4 à 7 j","Se nourrit sur la plante"],["Prépupe et pupe","3 à 5 j","Dans le sol"],["Adulte","2 à 4 sem","Vole et pond"]],
+ total:"14 à 21 jours à 25 °C. Très nombreuses générations.",
+ act:[0,0,1,2,3,3,3,3,2,1,0,0],
+ t:[10,22,30,38],h:[20,30,60,80],
+ degats:["Piqûres argentées, turions déformés","Fougère qui jaunit et se dessèche","Plaies d'entrée pour champignons"],
+ fav:["Temps chaud et sec","Absence d'enherbement sur les bordures sèches","Adventices en fleurs autour de la parcelle","Poussière et peu d'auxiliaires"],
+ lutte:["Pièges chromatiques bleus pour le suivi","Gérer les adventices en fleurs","Lâchers ou maintien d'acariens prédateurs"]},
+{id:"noctuelles",cultures:["asperge"],type:"ravageur",pic:"p-cater",name:"Noctuelles",latin:"Spodoptera exigua (légionnaire d'automne de la betterave)",
+ stade:"Fougère et turions, avec des attaques marquées en fin d'été et au début d'automne.",
+ cycle:[["Œuf","3 à 5 j","Pontes en masses"],["Larve","2 à 3 sem","5 à 6 stades, ronge la nuit"],["Chrysalide","6 à 8 j","Dans le sol"],["Papillon","1 à 2 sem","Vol nocturne"]],
+ total:"25 à 35 jours en été. De 3 à 5 générations par an.",
+ act:[0,0,0,1,2,3,3,3,3,2,0,0],
+ t:[12,25,30,38],h:[40,60,80,90],
+ degats:["Fougère défoliée","Turions grignotés, déclassés","Jeunes plantations très touchées"],
+ fav:["Étés chauds et nuits douces","Cultures voisines hôtes (tomate, maïs)","Adventices (chénopodes, amarantes)","Parcelle jeune à feuillage tendre"],
+ lutte:["Piège à phéromone pour caler les contrôles","Inspection de nuit ou à l'aube","Désherber les bordures"]},
+{id:"fusariose",cultures:["asperge"],type:"maladie",pic:"p-drop",name:"Fusariose du collet et des racines",latin:"Fusarium oxysporum f. sp. asparagi, F. proliferatum",
+ stade:"Griffe (racines et collet) : jeunes plantations en priorité, puis plantations épuisées.",
+ cycle:[["Chlamydospores","Plusieurs années","Survie dans le sol et les débris"],["Infection","1 à 3 sem","Racines et blessures"],["Colonisation","Plusieurs mois","Collet et vaisseaux"],["Flétrissement","En saison","Nouvelles spores"]],
+ total:"Maladie du sol : s'installe sur plusieurs années et reste dans la parcelle.",
+ act:[0,0,1,1,2,3,3,3,2,1,0,0],
+ t:[15,22,28,35],h:null,
+ degats:["Pousse chétive, turions fins et peu nombreux","Collet et racines brunis, griffe qui se vide","Déclin de la plantation après 3 à 5 ans"],
+ fav:["Replantation sur asperge (sol contaminé)","Stress hydrique ou asphyxie racinaire","Récolte trop prolongée qui épuise la griffe","Blessures racinaires (travail du sol, nématodes)"],
+ lutte:["Rotation longue avant replantation","Griffes saines certifiées","Drainage et irrigation régulière"]},
+{id:"rouille-asp",cultures:["asperge"],type:"maladie",pic:"p-spot",name:"Rouille de l'asperge",latin:"Puccinia asparagi",
+ stade:"Fougère, après la fin de la récolte (été et automne).",
+ cycle:[["Urédospores","Été","Sur la fougère"],["Infection","6 à 8 h de rosée","Tiges et rameaux"],["Pustules orangées","7 à 14 j","Urédospores en chaîne"],["Téliospores","Automne","Survie sur débris"]],
+ total:"Plusieurs cycles dès que la rosée est suffisante. Hivernage sur la fougère sèche.",
+ act:[0,0,0,0,0,1,1,2,3,3,2,0],
+ t:[8,15,24,28],h:[85,90,100,100],
+ degats:["Pustules orange puis noires sur tiges","Dessèchement précoce de la fougère","Griffe affaiblie, récolte suivante réduite"],
+ fav:["Rosée et brouillards matinaux","Fougère dense qui ne sèche pas","Irrigation par aspersion tardive","Fougère de l'année précédente laissée sur place"],
+ lutte:["Éliminer la fougère sèche","Éviter les arrosages sur feuillage","Surveiller dès les premières pustules"]},
+{id:"stemphylium",cultures:["asperge"],type:"maladie",pic:"p-spot",name:"Stemphyliose (tache pourpre)",latin:"Stemphylium vesicarium",
+ stade:"Fougère, parfois turions blessés. Maladie liée à l'humectation prolongée.",
+ cycle:[["Spores sur débris","Hiver","Fougère morte au sol"],["Dispersion","Pluie et vent","Heures"],["Infection","12 à 24 h d'humectation","Tiges blessées en priorité"],["Taches","5 à 10 j","Nouvelles spores"]],
+ total:"Plusieurs cycles par saison. La durée d'humectation du feuillage commande tout.",
+ act:[0,0,1,2,2,2,1,1,2,3,2,0],
+ t:[10,18,25,30],h:[85,90,100,100],
+ degats:["Taches ovales pourpre-brun à centre clair","Fougère qui sèche prématurément","Perte de vigueur de la griffe"],
+ fav:["Plusieurs heures d'humectation par jour","Températures douces de 18 à 25 °C","Blessures de vent ou d'insectes","Fougère infectée laissée en place"],
+ lutte:["Éliminer les débris","Aération de la parcelle","Limiter les blessures (criocère, vent)"]},
+
+{id:"pucerons-am",cultures:["amandier"],type:"ravageur",pic:"p-aphid",name:"Pucerons de l'amandier",latin:"Myzus persicae, Brachycaudus amygdalinus",
+ stade:"Débourrement, jeunes pousses et jeunes feuilles de février à mai.",
+ cycle:[["Œuf d'hiver","Hiver","Sur rameaux"],["Fondatrice","Mars","Éclot au débourrement"],["Générations vivipares","10 à 15 j","Multiplication rapide"],["Ailés","Mai","Migrent vers d'autres hôtes"]],
+ total:"Plusieurs générations au printemps, puis départ vers les plantes d'été.",
+ act:[0,1,3,3,2,1,0,0,0,1,0,0],
+ t:[8,15,22,28],h:[50,60,80,90],
+ degats:["Feuilles enroulées, pousses déformées","Miellat et fumagine","Affaiblissement des jeunes arbres"],
+ fav:["Printemps doux","Excès d'azote et pousses tendres","Peu d'auxiliaires","Arbres jeunes en croissance"],
+ lutte:["Observer les pousses dès le débourrement","Fertilisation raisonnée","Préserver coccinelles et syrphes"]},
+{id:"acariens",cultures:["amandier"],type:"ravageur",pic:"p-mite",name:"Acarien jaune commun",latin:"Tetranychus urticae (araignée rouge)",
+ stade:"Feuillage en saison chaude, du remplissage de l'amande à la récolte.",
+ cycle:[["Œuf","3 à 5 j","Face inférieure des feuilles"],["Larve","2 à 3 j","Six pattes"],["Protonymphe puis deutonymphe","4 à 6 j","Huit pattes"],["Adulte","2 à 4 sem","Femelle prolifique"]],
+ total:"7 à 14 jours à 28 °C. Nombre de générations très élevé en été.",
+ act:[0,0,0,1,2,3,3,3,2,1,0,0],
+ t:[15,27,32,40],h:[20,20,50,80],
+ degats:["Décoloration bronzée du feuillage et toiles fines","Chute prématurée des feuilles","Baisse de calibre et de rendement l'année suivante"],
+ fav:["Temps chaud et sec","Stress hydrique de l'arbre","Poussière sur les feuilles","Traitements qui détruisent les acariens prédateurs"],
+ lutte:["Contrôle hebdomadaire de feuilles en été","Irrigation suffisante en été","Maintenir les phytoséiides"]},
+{id:"capnode",cultures:["amandier"],type:"ravageur",pic:"p-beetle",name:"Capnode (bupreste)",latin:"Capnodis tenebrionis",
+ stade:"Racines et collet (larves) ; jeunes pousses et écorce (adultes). Très dangereux dans les jeunes plantations.",
+ cycle:[["Œuf","10 à 14 j","Dans le sol près du tronc"],["Larve","1 à 2 ans","Galeries dans racines et collet"],["Nymphe","2 à 3 sem","Près des racines"],["Adulte","Plusieurs mois","Ronge feuilles et rameaux"]],
+ total:"1 à 2 ans. Les dégâts du sol sont invisibles jusqu'au dépérissement.",
+ act:[0,0,1,2,3,3,3,3,2,1,0,0],
+ t:[18,28,35,40],h:[20,30,60,70],
+ degats:["Arbre qui dépérit brusquement, parfois en quelques semaines","Écoulement de gomme au collet","Mortalité en jeunes plantations"],
+ fav:["Étés chauds et secs","Proximité de vergers abandonnés ou d'arbres morts de Prunus","Sols légers et secs","Arbres stressés"],
+ lutte:["Arracher et brûler les arbres atteints","Surveiller les adultes d'avril à septembre","Protéger les jeunes plants"]},
+{id:"moniliose",cultures:["amandier"],type:"maladie",pic:"p-spot",name:"Moniliose",latin:"Monilinia laxa, Monilinia fructicola",
+ stade:"Floraison et nouaison : fleurs, rameaux porteurs de fleurs, jeunes fruits.",
+ cycle:[["Momies et chancres","Hiver","Survie du champignon"],["Conidies","Au printemps","Dispersion par pluie et vent"],["Infection des fleurs","6 à 12 h d'humidité","Surtout à pleine fleur"],["Dessèchement","5 à 10 j","Nouveaux chancres et conidies"]],
+ total:"Un seul risque majeur par an : la floraison. Mais toute pluie pendant cette période compte.",
+ act:[0,3,3,2,0,0,0,0,0,0,0,0],
+ t:[5,15,22,28],h:[75,85,100,100],
+ degats:["Fleurs brunes qui se dessèchent et restent accrochées","Rameaux chancreux avec gomme","Chute des jeunes fruits"],
+ fav:["Pluie, rosée ou brouillard pendant la floraison","Températures douces de 15 à 22 °C","Momies non éliminées","Taille trop dense, verger frais et humide"],
+ lutte:["Éliminer les momies à la taille","Aérer les arbres","Surveiller chaque épisode pluvieux de floraison"]},
+{id:"criblure",cultures:["amandier"],type:"maladie",pic:"p-spot",name:"Criblure (maladie du plomb)",latin:"Wilsonomyces carpophilus (Stigmina carpophila)",
+ stade:"Bourgeons, feuilles, jeunes fruits et rameaux, de l'automne au printemps.",
+ cycle:[["Chancres et bourgeons","Hiver","Survie du champignon"],["Conidies","Pluie de printemps","Dispersées par l'eau"],["Infection","12 à 24 h d'humidité","Feuilles, fruits, rameaux"],["Taches perforées","7 à 14 j","Feuille « criblée »"]],
+ total:"Plusieurs cycles à chaque épisode pluvieux. Le risque suit la pluviométrie.",
+ act:[1,2,3,3,2,0,0,0,0,1,2,1],
+ t:[5,15,22,28],h:[80,90,100,100],
+ degats:["Taches rouge-pourpre puis trous dans les feuilles","Fruits tachés, gomme sur rameaux","Défoliation précoce"],
+ fav:["Pluies répétées en hiver et au printemps","Températures de 15 à 22 °C","Bourgeons contaminés l'automne précédent","Brouillards fréquents"],
+ lutte:["Taille et destruction des rameaux malades","Observer après la chute des feuilles","Variétés moins sensibles pour les nouvelles plantations"]},
+{id:"rouille-am",cultures:["amandier"],type:"maladie",pic:"p-spot",name:"Rouille de l'amandier",latin:"Tranzschelia pruni-spinosae",
+ stade:"Feuillage, au printemps puis surtout en fin d'été et automne.",
+ cycle:[["Urédospores","Printemps et été","Pustules sous les feuilles"],["Dispersion","Vent et pluie","Heures"],["Infection","6 à 10 h d'humectation","Feuilles"],["Pustules brunes","10 à 14 j","Nouvelles spores"]],
+ total:"Plusieurs cycles quand rosée et températures douces se combinent.",
+ act:[0,0,0,1,2,1,1,2,3,3,2,0],
+ t:[8,16,24,28],h:[90,95,100,100],
+ degats:["Taches jaunes dessus, pustules rouille dessous","Défoliation précoce en été-automne","Affaiblissement et mauvaise mise à fleurs"],
+ fav:["Rosées abondantes et pluies d'automne","Températures de 16 à 24 °C","Verger dense et mal aéré","Feuilles tombées non incorporées"],
+ lutte:["Aérer par la taille","Éviter l'aspersion sur feuillage","Observer dès l'apparition des pustules"]},
+
+{id:"rongeurs",cultures:["agrumes","amandier"],type:"rongeur",pic:"p-rodent",name:"Rongeurs (mulots, campagnols)",latin:"Apodemus sylvaticus, Microtus sp. (selon la zone)",
+ stade:"Écorce et collet des jeunes arbres, racines, parfois fruits tombés. Dégâts surtout en hiver.",
+ cycle:[["Gestation","≈ 21 j","Plusieurs portées par an"],["Jeunes","3 à 4 sem","Nés dans un terrier"],["Maturité sexuelle","6 à 8 sem","Reproduction rapide"],["Adulte","12 à 18 mois","Dégâts d'écorce"]],
+ total:"Portées de 4 à 8 petits, plusieurs fois par an. Les pullulations suivent les années douces et l'enherbement.",
+ act:[3,3,2,1,0,0,0,0,0,1,2,3],
+ t:null,h:null,
+ degats:["Écorce rongée en bague au collet : mort du jeune arbre","Galeries autour des racines","Fruits et amandes entamés au sol"],
+ fav:["Enherbement haut et dense au pied des arbres","Hivers doux et nourriture abondante","Tas de bois, bordures de haies et fossés","Sols travaillés peu souvent"],
+ lutte:["Tenir une bande propre au pied des arbres","Protéger les troncs de jeunes plants","Suivi des terriers et rapaces nichoirs"]}
+];
+
+const TYPES={tous:"Tous",ravageur:"Ravageurs",maladie:"Maladies",rongeur:"Rongeurs"};
+let state={culture:"agrumes",type:"tous"};
+try{const s=JSON.parse(localStorage.getItem("fs_state")||"{}");if(CULTURES[s.culture])state.culture=s.culture}catch(e){}
+
+const $=id=>document.getElementById(id);
+const el=(h)=>{const t=document.createElement("template");t.innerHTML=h.trim();return t.content.firstChild};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function countOf(k){return ENNEMIS.filter(e=>e.cultures.includes(k)).length}
+
+function renderTabs(){
+  const box=$("tabs");box.innerHTML="";
+  Object.entries(CULTURES).forEach(([k,c])=>{
+    const b=el(`<button class="cbtn" role="tab" id="tab-${k}" aria-selected="${state.culture===k}" style="--cc:${c.color}"><span class="ico">${c.icon}</span><span><b>${c.name}</b><small>${c.sub} · ${countOf(k)} fiches</small></span></button>`);
+    b.onclick=()=>{state.culture=k;save();render()};
+    box.appendChild(b);
+  });
+}
+function renderFilters(){
+  const box=$("filters");box.innerHTML="";
+  Object.entries(TYPES).forEach(([k,l])=>{
+    const b=el(`<button class="fbtn" aria-pressed="${state.type===k}">${l}</button>`);
+    b.onclick=()=>{state.type=k;render()};
+    box.appendChild(b);
+  });
+}
+function list(){return ENNEMIS.filter(e=>e.cultures.includes(state.culture)&&(state.type==="tous"||e.type===state.type))}
+
+function renderCal(items){
+  const c=CULTURES[state.culture];
+  let h=`<div></div>`+MONTHS_L.map(m=>`<div class="mh">${m}</div>`).join("");
+  h+=`<div class="rl"><b>Stade de la culture</b></div>`;
+  let last=0;
+  c.phases.forEach(([a,b,l])=>{h+=`<div class="ph" style="grid-column:${a+2} / ${b+3}">${esc(l)}</div>`;});
+  items.forEach(e=>{
+    h+=`<div class="rl">${esc(e.name)}<i>${e.type}</i></div>`+e.act.map((v,i)=>`<div class="cell i${v}" title="${esc(e.name)} – ${MONTHS_L[i]}"></div>`).join("");
+  });
+  $("cal").innerHTML=h;
+}
+
+function gauge(label,unit,scaleMax,r,color){
+  const [lo,o1,o2,hi]=r;
+  const p=v=>(v/scaleMax*100);
+  return `<div class="gauge"><div class="lbl"><b>${label}</b><span>${lo}–${hi} ${unit}</span></div>
+  <div class="track" role="img" aria-label="${label}: limites ${lo} à ${hi} ${unit}, optimum ${o1} à ${o2} ${unit}">
+    <div class="lim" style="left:${p(lo)}%;width:${p(hi)-p(lo)}%"></div>
+    <div class="opt" style="left:${p(o1)}%;width:${Math.max(p(o2)-p(o1),1.5)}%"></div>
+  </div>
+  <div class="ticks"><span>0</span><span>${scaleMax/2}</span><span>${scaleMax} ${unit}</span></div>
+  <div class="gk">Optimum ${o1}–${o2} ${unit}</div></div>`;
+}
+
+function fiche(e){
+  const c=CULTURES[state.culture];
+  const cu=e.cultures.map(k=>CULTURES[k].name).join(", ");
+  const cyc=e.cycle.map((s,i)=>`<div class="step"><div class="n">${i+1}</div><div class="s">${esc(s[0])}</div><div class="d">${esc(s[1])}</div><div class="d">${esc(s[2])}</div></div>`).join("");
+  const mini=e.act.map((v,i)=>`<div class="i${v}">${MONTHS[i]}</div>`).join("");
+  let g;
+  if(e.t){
+    g=gauge("Température","°C",45,e.t)+(e.h?gauge("Humidité de l'air","% HR",100,e.h):`<div class="gauge na">Humidité de l'air : sans effet direct. Ce qui compte ici est l'état d'humidité du sol (asphyxie ou stress hydrique).</div>`);
+  }else{
+    g=`<div class="gauge na">Pas de seuil de température ou d'humidité : la pression dépend surtout de l'enherbement, de la saison froide et de l'abondance de nourriture.</div>`;
+  }
+  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join("");
+  return `<article class="fiche" id="f-${e.id}">
+    <div class="fh"><div class="pic" aria-hidden="true"><svg><use href="#${e.pic}"/></svg></div>
+      <div><h3>${esc(e.name)}</h3><div class="lat">${esc(e.latin)}</div>
+      <div class="chips"><span class="chip t-${e.type}">${e.type}</span><span class="chip">${esc(cu)}</span></div></div></div>
+    <div class="sec"><h4>Stade de la culture touché</h4><p>${esc(e.stade)}</p></div>
+    <div class="sec"><h4>Cycle biologique</h4><div class="cycle">${cyc}</div><div class="total">${esc(e.total)}</div></div>
+    <div class="sec"><h4>Période d'apparition</h4><div class="mini" role="img" aria-label="Calendrier d'apparition de ${esc(e.name)}">${mini}</div></div>
+    <div class="sec"><h4>Conditions climatiques</h4><div class="gauges">${g}</div></div>
+    <div class="sec"><h4>Dégâts et symptômes</h4><ul>${li(e.degats)}</ul></div>
+    <div class="sec"><h4>Conditions qui favorisent la propagation</h4><ul>${li(e.fav)}</ul></div>
+    <div class="sec lutte"><h4>Surveillance et prophylaxie</h4><ul>${li(e.lutte)}</ul></div>
+  </article>`;
+}
+
+function render(){
+  const c=CULTURES[state.culture];
+  document.documentElement.style.setProperty("--c",c.color);
+  renderTabs();renderFilters();
+  const items=list();
+  $("count").textContent=items.length+" fiche"+(items.length>1?"s":"")+" · "+c.name;
+  renderCal(items);
+  $("fiches").innerHTML=items.map(fiche).join("");
+  $("fiches").setAttribute("aria-labelledby","tab-"+state.culture);
+}
+function save(){try{localStorage.setItem("fs_state",JSON.stringify({culture:state.culture}))}catch(e){}}
+render();
+</script>
+</body>
+</html>
