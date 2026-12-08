@@ -96,6 +96,10 @@ header.top p{color:var(--muted);max-width:68ch;margin:8px 0 0}
 :root[data-theme="dark"] .chip.t-maladie{background:#2a2142;color:#cbb8f5;border-color:#40336b}
 :root[data-theme="dark"] .chip.t-rongeur{background:#38290c;color:#f5cf84;border-color:#5a4416}
 
+.photo{margin:0;border-radius:10px;overflow:hidden;background:color-mix(in srgb,var(--ink) 6%,var(--card));border:1px solid var(--line)}
+.photo img{display:block;width:100%;height:auto;max-height:300px;object-fit:cover}
+.photo figcaption{font-size:11px;color:var(--muted);padding:5px 8px;line-height:1.35}
+.photo figcaption a{color:inherit}
 .sec h4{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .sec p,.sec ul{margin:0}
 .sec ul{padding-left:18px}
@@ -191,7 +195,7 @@ header.top p{color:var(--muted);max-width:68ch;margin:8px 0 0}
   <main class="grid" id="fiches"></main>
 
   <div class="foot">
-    Les valeurs de température, d'humidité et de dates sont des repères issus de la littérature technique pour le climat méditerranéen et marocain. Elles varient selon la variété, la région et l'année : calez-les sur vos relevés de station et sur le piégeage de vos parcelles. Les pictogrammes sont schématiques et ne remplacent pas une photo de terrain pour l'identification. Aucune dose ni matière active n'est indiquée : suivez l'homologation en vigueur et les conseils de votre technicien.
+    Les valeurs de température, d'humidité et de dates sont des repères issus de la littérature technique pour le climat méditerranéen et marocain. Elles varient selon la variété, la région et l'année : calez-les sur vos relevés de station et sur le piégeage de vos parcelles. Les photos viennent de Wikimedia Commons (auteur et licence sous chaque image) et peuvent montrer une autre espèce proche ou une autre culture : elles aident à reconnaître, elles ne remplacent pas une identification au champ. Quand aucune photo libre n'a été trouvée, un pictogramme la remplace. Aucune dose ni matière active n'est indiquée : suivez l'homologation en vigueur et les conseils de votre technicien.
   </div>
 </div>
 
@@ -783,6 +787,12 @@ function gauge(label,unit,scaleMax,r,color){
   <div class="gk">Optimum ${o1}–${o2} ${unit}</div></div>`;
 }
 
+let CREDITS={};
+function photo(e){
+  const c=CREDITS[e.id];if(!c)return "";
+  const a=c.author?esc(c.author)+" · ":"";
+  return `<figure class="photo"><img src="${esc(c.file)}" alt="${esc(e.name)} : photo" loading="lazy"><figcaption>${a}${esc(c.license)} · <a href="${esc(c.page)}" target="_blank" rel="noopener">Wikimedia Commons</a></figcaption></figure>`;
+}
 function fiche(e){
   const c=CULTURES[state.culture];
   const cu=e.cultures.map(k=>CULTURES[k].name).join(", ");
@@ -799,6 +809,7 @@ function fiche(e){
     <div class="fh"><div class="pic" aria-hidden="true"><svg><use href="#${e.pic}"/></svg></div>
       <div><h3>${esc(e.name)}</h3><div class="lat">${esc(e.latin)}</div>
       <div class="chips"><span class="chip t-${e.type}">${e.type}</span>${e.sub?`<span class="chip">${esc(e.sub)}</span>`:""}<span class="chip">${esc(cu)}</span></div></div></div>
+    ${photo(e)}
     <div class="sec"><h4>Stade de la culture touché</h4><p>${esc(e.stade)}</p></div>
     <div class="sec"><h4>Cycle biologique</h4><div class="cycle">${cyc}</div><div class="total">${esc(e.total)}</div></div>
     <div class="sec"><h4>Période d'apparition</h4><div class="mini" role="img" aria-label="Calendrier d'apparition de ${esc(e.name)}">${mini}</div></div>
@@ -821,6 +832,7 @@ function render(){
 }
 function save(){try{localStorage.setItem("fs_state",JSON.stringify({culture:state.culture}))}catch(e){}}
 render();
+fetch("images/credits.json").then(r=>r.ok?r.json():{}).then(j=>{CREDITS=j;render()}).catch(()=>{});
 </script>
 </body>
 </html>
