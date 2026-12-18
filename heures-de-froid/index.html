@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heures de froid – Fquih Ben Salah</title>
+<meta name="claude:search" content="Calculateur d'heures de froid (chilling hours) pour la région de Fquih Ben Salah au Maroc. Il compare cinq méthodes (≤7,2 °C, 0–7,2 °C, Utah, Utah positif, modèle Dynamique) sur plusieurs campagnes, avec graphiques, tableau mensuel et besoins en froid des arbres fruitiers. Estimation climatique intégrée ou import de relevés de température horaires ou journaliers.">
+<style>
+:root{
+  --bg:#f4f7fb; --card:#fff; --ink:#14233a; --mute:#5b6b82; --line:#dbe3ee;
+  --acc:#0b5ea8; --acc-soft:#e3effb; --ok:#1a7f4b; --warn:#b7791f; --bad:#b42318;
+  --ok-bg:#e4f5ec; --warn-bg:#fdf1d9; --bad-bg:#fde8e6;
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,#0b3f73,#1f7ac2);color:#fff;padding:26px 20px 22px}
+header .in,main{max-width:1060px;margin:0 auto}
+h1{margin:0 0 4px;font-size:26px;letter-spacing:-.3px}
+header p{margin:0;opacity:.9}
+.pill{display:inline-block;background:rgba(255,255,255,.18);border-radius:99px;padding:2px 10px;font-size:13px;margin-top:10px;margin-right:6px}
+main{padding:18px 16px 60px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+h2{margin:0 0 12px;font-size:18px}
+h3{margin:14px 0 6px;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
+select,input[type=number],textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff;color:var(--ink)}
+input[type=number]{width:72px}
+textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace}
+input[type=range]{width:200px;accent-color:var(--acc)}
+.val{font-weight:600;color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg label{margin:0;padding:8px 14px;cursor:pointer;color:var(--ink);font-size:14px;background:#fff}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg input:checked+span{font-weight:600}
+.seg label:has(input:checked){background:var(--acc);color:#fff}
+.seg label:has(input:focus-visible){outline:2px solid #000;outline-offset:-2px}
+button{font:inherit;border:0;border-radius:8px;padding:8px 14px;background:var(--acc);color:#fff;cursor:pointer}
+button.ghost{background:var(--acc-soft);color:var(--acc)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:10px}
+.card{border:1.5px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;background:#fff;position:relative}
+.card:has(input:checked){border-color:var(--acc);background:var(--acc-soft)}
+.card:has(input:focus-visible){outline:2px solid #000}
+.card input{position:absolute;opacity:0;pointer-events:none}
+.card .n{font-size:13px;color:var(--mute)}
+.card .v{font-size:28px;font-weight:700;letter-spacing:-.5px;line-height:1.15}
+.card .u{font-size:13px;color:var(--mute);font-weight:500}
+.note{font-size:13px;color:var(--mute)}
+.warn{background:var(--warn-bg);border:1px solid #f0d9a5;border-radius:10px;padding:9px 12px;font-size:13.5px;margin:10px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+svg{width:100%;height:auto;display:block}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12.5px;color:var(--mute);font-weight:600;background:#f8fafc}
+tr.sel td{background:var(--acc-soft);font-weight:600}
+td.c-ok{background:var(--ok-bg);color:var(--ok);text-align:center;font-weight:600}
+td.c-w{background:var(--warn-bg);color:var(--warn);text-align:center;font-weight:600}
+td.c-b{background:var(--bad-bg);color:var(--bad);text-align:center;font-weight:600}
+td.crop small{color:var(--mute);font-weight:400}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.method p{margin:4px 0}
+.tag{font-size:12px;background:#eef2f7;border-radius:6px;padding:1px 7px;color:var(--mute)}
+code{background:#eef2f7;border-radius:4px;padding:1px 5px;font-size:13px}
+a{color:var(--acc)}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>❄️ Heures de froid — Fquih Ben Salah</h1>
+  <p>Cumul du froid hivernal selon 5 méthodes, campagne par campagne, avec les années à venir.</p>
+  <span class="pill">32,50 °N · 6,69 °O</span><span class="pill">Plaine du Tadla · ~450 m</span>
+</div></header>
+
+<main>
+
+<section id="src">
+  <h2>1 · Données de température</h2>
+  <div class="row">
+    <div>
+      <label>Source</label>
+      <div class="seg" role="radiogroup" aria-label="Source des températures">
+        <label><input type="radio" name="mode" id="mode-est" value="est" checked><span>Estimation climatique</span></label>
+        <label><input type="radio" name="mode" id="mode-imp" value="imp"><span>Mes relevés</span></label>
+      </div>
+    </div>
+    <div>
+      <label for="sm">Début de période</label>
+      <select id="sm"></select> <input type="number" id="sd" min="1" max="31" value="1" aria-label="Jour de début">
+    </div>
+    <div>
+      <label for="em">Fin de période</label>
+      <select id="em"></select> <input type="number" id="ed" min="1" max="31" value="28" aria-label="Jour de fin">
+    </div>
+  </div>
+
+  <div id="estBox" style="margin-top:14px">
+    <div class="row">
+      <div>
+        <label for="anom">Écart à la normale : <span class="val" id="anomV">0,0 °C</span></label>
+        <input type="range" id="anom" min="-2" max="2" step="0.1" value="0">
+      </div>
+      <div>
+        <label for="trend">Réchauffement par an : <span class="val" id="trendV">+0,05 °C/an</span></label>
+        <input type="range" id="trend" min="0" max="0.15" step="0.01" value="0.05">
+      </div>
+    </div>
+    <p class="warn">⚠️ Ce sont des <b>estimations</b> : normales mensuelles approximatives de la plaine du Tadla + variations journalières simulées. Pour des chiffres précis, passez sur « Mes relevés » et collez vos températures (station, enregistreur ou export Open-Meteo).</p>
+  </div>
+
+  <div id="impBox" class="hide" style="margin-top:14px">
+    <label for="paste">Collez vos données (ou chargez un fichier .csv / .txt)</label>
+    <textarea id="paste" spellcheck="false" placeholder="Horaire :  2025-11-01T00:00, 9.4
+Journalier : 2025-11-01, tmin, tmax    (ex. 2025-11-01, 5.1, 21.3)
+Formats de date : AAAA-MM-JJ ou JJ/MM/AAAA — séparateurs , ; ou tabulation — les lignes d'en-tête sont ignorées."></textarea>
+    <div class="row" style="margin-top:8px">
+      <input type="file" id="file" accept=".csv,.txt,text/plain,text/csv">
+      <span class="note" id="impInfo">Aucune donnée chargée.</span>
+    </div>
+    <p class="note">Export gratuit des températures horaires : <a href="https://open-meteo.com/en/docs/historical-weather-api" target="_blank" rel="noopener">open-meteo.com → Historical Weather</a>, latitude <code>32.50</code>, longitude <code>-6.69</code>, variable <code>temperature_2m</code>, fuseau Africa/Casablanca, puis « Download CSV ».</p>
+  </div>
+</section>
+
+<section id="res">
+  <div class="row" style="justify-content:space-between">
+    <h2 style="margin:0">2 · Résultats</h2>
+    <div><label for="season" style="display:inline;margin-right:6px">Campagne</label><select id="season"></select></div>
+  </div>
+  <p class="note" id="cover" style="margin:6px 0 12px"></p>
+  <div class="cards" id="cards" role="radiogroup" aria-label="Méthode"></div>
+
+  <div class="method" id="mInfo" style="margin-top:14px"></div>
+</section>
+
+<section>
+  <h2>3 · Accumulation du froid</h2>
+  <div class="grid2">
+    <div>
+      <h3 style="margin-top:0">Cumul au fil de la saison <span class="tag" id="ch1m"></span></h3>
+      <div id="chart1"></div>
+      <div class="legend" id="leg1"></div>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Total par campagne — les années à venir <span class="tag" id="ch2m"></span></h3>
+      <div id="chart2"></div>
+      <div class="legend"><span><i style="background:var(--acc)"></i>campagne choisie</span><span><i style="background:#9db8d1"></i>autres campagnes</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>4 · Détail par mois — campagne <span id="mSeasonLbl"></span></h2>
+  <div class="tw"><table id="monthT"></table></div>
+</section>
+
+<section>
+  <h2>5 · Besoins des arbres fruitiers vs froid disponible</h2>
+  <p class="note">Comparaison avec le nombre d'<b>heures ≤ 7,2 °C</b> de chaque campagne. ✓ = besoin maximal couvert · ~ = seulement les variétés peu exigeantes · ✗ = insuffisant. Les besoins sont des ordres de grandeur de la littérature, à confirmer variété par variété (ONCA, INRA, pépiniériste).</p>
+  <div class="tw"><table id="cropT"></table></div>
+</section>
+
+<section>
+  <h2>6 · Toutes les campagnes</h2>
+  <div class="tw"><table id="allT"></table></div>
+</section>
+
+<section>
+  <h2>À savoir</h2>
+  <ul class="note" style="padding-left:18px;margin:0">
+    <li>Les 5 méthodes n'ont pas la même unité : on ne les compare pas entre elles, mais d'une campagne à l'autre pour une même méthode.</li>
+    <li>Les besoins en froid des variétés sont le plus souvent exprimés en <b>heures ≤ 7,2 °C</b> ; les besoins en <b>portions</b> sont propres au modèle Dynamique.</li>
+    <li>Sur données journalières (Tmin/Tmax), les températures horaires sont reconstruites par une courbe sinusoïdale le jour et logarithmique la nuit (Linvill, 1990).</li>
+    <li>Le modèle Utah est cumulé sans plancher à zéro : les heures chaudes (&gt; 16 °C) retirent des unités.</li>
+  </ul>
+</section>
+
+</main>
+
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const LAT=32.50;
+const MONTHS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const MS=['Janv','Févr','Mars','Avr','Mai','Juin','Juil','Août','Sept','Oct','Nov','Déc'];
+// Normales mensuelles approximatives (plaine du Tadla, Fquih Ben Salah) – Tmin / Tmax en °C
+const TMIN_N=[4.3,5.3,7.3,9.3,12.3,15.5,18.3,18.8,16.5,12.8,8.3,5.3];
+const TMAX_N=[17.5,19.0,22.0,24.0,27.5,32.5,37.5,37.5,32.5,27.5,21.5,17.8];
+
+const METHODS=[
+ {id:'w72',name:'Heures ≤ 7,2 °C',unit:'h',ref:'Weinberger, 1950',
+  desc:'Chaque heure où la température est inférieure ou égale à 7,2 °C (45 °F) compte pour 1 heure de froid.',
+  pros:'Très simple, c\'est l\'unité dans laquelle sont exprimés la plupart des besoins variétaux.',
+  cons:'Ignore l\'effet des températures « douces » efficaces (7–12 °C) et l\'annulation du froid par les après-midi chauds.'},
+ {id:'b072',name:'Heures de 0 à 7,2 °C',unit:'h',ref:'Bennett, 1949',
+  desc:'Comme la méthode précédente, mais les heures sous 0 °C ne comptent pas (froid jugé inefficace).',
+  pros:'Un peu plus réaliste pour les nuits de gel.',
+  cons:'Même limites que la méthode ≤ 7,2 °C ; à Fquih Ben Salah les heures sous 0 °C sont rares, l\'écart est faible.'},
+ {id:'utah',name:'Utah',unit:'UF',ref:'Richardson et al., 1974',
+  desc:'Chaque heure est pondérée selon sa température : ≤1,4 °C → 0 · 1,5–2,4 → 0,5 · 2,5–9,1 → 1 · 9,2–12,4 → 0,5 · 12,5–15,9 → 0 · 16–18 → −0,5 · >18 °C → −1. Les valeurs négatives annulent du froid déjà cumulé.',
+  pros:'Prend en compte les températures efficaces autour de 6 °C et l\'effet négatif de la chaleur.',
+  cons:'Conçu pour des hivers froids ; tend à sous-estimer le froid en climat doux comme le Tadla.'},
+ {id:'utahp',name:'Utah positif',unit:'UF+',ref:'Linvill, 1990',
+  desc:'Même grille que le modèle Utah, mais les valeurs négatives sont ignorées : la chaleur n\'enlève jamais de froid.',
+  pros:'Mieux adapté aux hivers doux où la chaleur de l\'après-midi est fréquente.',
+  cons:'Peut surestimer le froid quand les hivers sont très chauds.'},
+ {id:'dyn',name:'Dynamique',unit:'portions',ref:'Fishman et al., 1987 ; Erez',
+  desc:'Modèle en deux étapes : le froid (surtout autour de 6 °C) forme un précurseur, détruit par la chaleur ; une fois un seuil atteint, il se transforme de façon irréversible en « portion de froid ».',
+  pros:'Généralement jugé le plus fiable en climats doux (Maroc, Méditerranée) ; le froid accumulé n\'est pas annulé par une journée chaude.',
+  cons:'Plus complexe ; les besoins en portions sont encore connus pour peu de variétés.'}
+];
+const MID=METHODS.map(m=>m.id);
+
+const CROPS=[
+ {n:'Figuier',lo:100,hi:300},{n:'Grenadier',lo:100,hi:300},{n:'Vigne de table',lo:150,hi:400},
+ {n:'Olivier',lo:200,hi:400},{n:'Amandier',lo:300,hi:600},{n:'Pêcher / nectarinier',lo:300,hi:800},
+ {n:'Abricotier',lo:400,hi:900},{n:'Prunier',lo:400,hi:900},{n:'Pommier peu exigeant',lo:300,hi:700},
+ {n:'Poirier',lo:600,hi:1200},{n:'Pommier standard',lo:800,hi:1400}
+];
+
+/* ---------- utilitaires dates (UTC) ---------- */
+const key=d=>d.toISOString().slice(0,10);
+const addDays=(d,n)=>new Date(d.getTime()+n*864e5);
+const doyOf=d=>Math.floor((d.getTime()-Date.UTC(d.getUTCFullYear(),0,0))/864e5);
+const fmt=(v,dec=0)=>Number(v).toLocaleString('fr-FR',{minimumFractionDigits:dec,maximumFractionDigits:dec});
+
+/* ---------- soleil ---------- */
+function sun(date){
+  const N=doyOf(date), dec=0.409*Math.sin(2*Math.PI*N/365-1.39);
+  const x=-Math.tan(LAT*Math.PI/180)*Math.tan(dec);
+  const w=Math.acos(Math.max(-1,Math.min(1,x))), dl=24*w/Math.PI;
+  return {dl,rise:12-dl/2,set:12+dl/2};
+}
+
+/* ---------- Tmin/Tmax -> températures horaires (Linvill) ---------- */
+function hourlyFromDaily(days){
+  const n=days.length;
+  const info=days.map(x=>{const s=sun(x.date);return {...s,Ts:x.tmin+(x.tmax-x.tmin)*Math.sin(Math.PI*s.dl/(s.dl+4))};});
+  const out=[];
+  for(let i=0;i<n;i++){
+    const c=days[i],k=info[i],pi=info[Math.max(i-1,0)],nxt=days[Math.min(i+1,n-1)];
+    for(let h=0;h<24;h++){
+      let T;
+      if(h<k.rise) T=pi.Ts-(pi.Ts-c.tmin)*Math.log(1+(h+24-pi.set))/Math.log(1+24-pi.dl);
+      else if(h<=k.set) T=c.tmin+(c.tmax-c.tmin)*Math.sin(Math.PI*(h-k.rise)/(k.dl+4));
+      else T=k.Ts-(k.Ts-nxt.tmin)*Math.log(1+(h-k.set))/Math.log(1+24-k.dl);
+      out.push({d:c.d,T});
+    }
+  }
+  return out;
+}
+
+/* ---------- modèles de froid ---------- */
+function utahU(T){
+  if(T<=1.4)return 0; if(T<=2.4)return .5; if(T<=9.1)return 1;
+  if(T<=12.4)return .5; if(T<=15.9)return 0; if(T<=18)return -.5; return -1;
+}
+const E0=4153.5,E1=12888.8,A0=139500,A1=2.567e18,SLP=1.6,TETMLT=277,AA=A0/A1,EE=E1-E0;
+function dynStep(T,S){
+  const TK=T+273, sr=Math.exp(SLP*TETMLT*(TK-TETMLT)/TK), xi=sr/(1+sr);
+  const xs=AA*Math.exp(EE/TK), ak1=A1*Math.exp(-E1/TK);
+  const E=xs-(xs-S)*Math.exp(-ak1);
+  return E<1?[E,0]:[E-E*xi,E*xi];
+}
+const zero=()=>({w72:0,b072:0,utah:0,utahp:0,dyn:0});
+function computeSeason(hours){
+  const run=zero(),res={days:[],monthly:{}};
+  let S=0,cur=null;
+  for(const x of hours){
+    if(cur!==null&&cur!==x.d) res.days.push({d:cur,c:{...run}});
+    cur=x.d;
+    const T=x.T,u=utahU(T);
+    const [S2,dl]=dynStep(T,S); S=S2;
+    const inc={w72:T<=7.2?1:0,b072:(T>=0&&T<=7.2)?1:0,utah:u,utahp:Math.max(0,u),dyn:dl};
+    const mk=x.d.slice(0,7), m=res.monthly[mk]||(res.monthly[mk]=zero());
+    for(const k of MID){run[k]+=inc[k];m[k]+=inc[k];}
+  }
+  if(cur!==null)res.days.push({d:cur,c:{...run}});
+  res.total={...run};
+  return res;
+}
+
+/* ---------- série synthétique (estimation climatique) ---------- */
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+function normalAt(arr,date){
+  const y=date.getUTCFullYear(),m=date.getUTCMonth(),day=date.getUTCDate();
+  const dim=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+  const pos=m+(day-0.5)/dim-0.5, i0=Math.floor(pos), f=pos-i0;
+  const a=arr[((i0%12)+12)%12], b=arr[(((i0+1)%12)+12)%12];
+  return a+(b-a)*f;
+}
+function synthDaily(Y,start,end,offset){
+  const rnd=mulberry(Y*7919+13);
+  const gauss=()=>Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd());
+  const days=[];let z=0;
+  for(let d=addDays(start,-1);d<=addDays(end,1);d=addDays(d,1)){
+    z=0.6*z+0.8*gauss();
+    const tmin=normalAt(TMIN_N,d)+offset+2.3*z;
+    const tmax=normalAt(TMAX_N,d)+offset+1.5*z+2.0*gauss();
+    days.push({date:d,d:key(d),tmin,tmax:Math.max(tmax,tmin+4)});
+  }
+  return days;
+}
+
+/* ---------- import ---------- */
+let parsed={daily:new Map(),hourly:new Map(),nd:0,nh:0};
+function parseText(txt){
+  const daily=new Map(),hourly=new Map();let nd=0,nh=0;
+  for(let line of txt.split(/\r?\n/)){
+    line=line.trim(); if(!line)continue;
+    let y,mo,d,hh=null,len=0,m=line.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2})(?::\d{2})?)?/);
+    if(m){y=+m[1];mo=+m[2];d=+m[3];hh=m[4]!=null?+m[4]:null;len=m[0].length;}
+    else{
+      m=line.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[T ,;]+(\d{1,2})(?::\d{2})?)?/);
+      if(!m)continue;
+      d=+m[1];mo=+m[2];y=+m[3];hh=m[4]!=null?+m[4]:null;len=m[0].length;
+    }
+    let rest=line.slice(len);
+    if(/[;\t]/.test(line))rest=rest.replace(/,/g,'.');
+    const nums=rest.split(/[;,\t\s]+/).filter(s=>s!=='').map(parseFloat).filter(Number.isFinite);
+    if(!nums.length||mo<1||mo>12||d<1||d>31)continue;
+    const dk=key(new Date(Date.UTC(y,mo-1,d)));
+    if(hh!==null){
+      if(hh>23)continue;
+      let a=hourly.get(dk);if(!a){a=new Array(24).fill(null);hourly.set(dk,a);}
+      if(a[hh]===null)nh++;a[hh]=nums[0];
+    }else if(nums.length>=2){
+      let a=nums[0],b=nums[1];if(a>b)[a,b]=[b,a];
+      if(!daily.has(dk))nd++;daily.set(dk,{tmin:a,tmax:b});
+    }
+  }
+  return {daily,hourly,nd,nh};
+}
+
+/* ---------- construction d'une campagne ---------- */
+function params(){
+  return {sm:+$('sm').value,sd:Math.max(1,Math.min(31,+$('sd').value||1)),em:+$('em').value,ed:Math.max(1,Math.min(31,+$('ed').value||1))};
+}
+function buildSeason(Y,mode,P){
+  const start=new Date(Date.UTC(Y,P.sm-1,P.sd)), endY=P.em<P.sm?Y+1:Y;
+  const end=new Date(Date.UTC(endY,P.em-1,P.ed));
+  if(end<start)return null;
+  const sk=key(start),ek=key(end),need=Math.round((end-start)/864e5)+1;
+  let hours,have=need,note='';
+  if(mode==='est'){
+    const off=+$('anom').value+(+$('trend').value)*(Y-currentY());
+    hours=hourlyFromDaily(synthDaily(Y,start,end,off)).filter(x=>x.d>=sk&&x.d<=ek);
+  }else{
+    let anyH=false;
+    for(let d=start;d<=end;d=addDays(d,1))if(parsed.hourly.has(key(d))){anyH=true;break;}
+    if(anyH){
+      hours=[];have=0;let miss=0;
+      for(let d=start;d<=end;d=addDays(d,1)){
+        const a=parsed.hourly.get(key(d));let any=false;
+        for(let h=0;h<24;h++){if(a&&a[h]!==null){hours.push({d:key(d),T:a[h]});any=true;}else miss++;}
+        if(any)have++;
+      }
+      if(miss)note=fmt(miss)+' heure(s) manquante(s) ignorée(s)';
+    }else{
+      const arr=[];have=0;
+      for(let d=addDays(start,-1);d<=addDays(end,1);d=addDays(d,1)){
+        const e=parsed.daily.get(key(d));
+        if(e&&d>=start&&d<=end)have++;
+        arr.push(e?{date:d,d:key(d),tmin:e.tmin,tmax:e.tmax}:null);
+      }
+      if(have<need*0.3)return null;
+      let last=null;for(let i=0;i<arr.length;i++){if(arr[i])last=arr[i];else if(last)arr[i]={...last,date:addDays(start,i-1),d:key(addDays(start,i-1))};}
+      let nxt=null;for(let i=arr.length-1;i>=0;i--){if(arr[i])nxt=arr[i];else if(nxt)arr[i]={...nxt,date:addDays(start,i-1),d:key(addDays(start,i-1))};}
+      hours=hourlyFromDaily(arr).filter(x=>x.d>=sk&&x.d<=ek);
+      if(have<need)note=(need-have)+' jour(s) sans donnée comblé(s) par le jour voisin';
+    }
+    if(have<need*0.3||!hours.length)return null;
+  }
+  const res=computeSeason(hours);
+  return {Y,label:Y+'/'+String(Y+1).slice(2),res,have,need,note,start,end};
+}
+function currentY(){const n=new Date();return n.getMonth()>=8?n.getFullYear():n.getFullYear()-1;}
+
+/* ---------- état & rendu ---------- */
+let seasons=[],selMethod='w72';
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+
+function seasonYears(){
+  if(mode()==='est'){const a=[];for(let y=2024;y<=2033;y++)a.push(y);return a;}
+  const ys=new Set();
+  for(const k of [...parsed.daily.keys(),...parsed.hourly.keys()]){const y=+k.slice(0,4);ys.add(y-1);ys.add(y);}
+  return [...ys].sort((a,b)=>a-b);
+}
+function renderAll(){
+  const md=mode(),P=params();
+  $('estBox').classList.toggle('hide',md!=='est');
+  $('impBox').classList.toggle('hide',md!=='imp');
+  $('anomV').textContent=(+$('anom').value>=0?'+':'')+fmt(+$('anom').value,1)+' °C';
+  $('trendV').textContent='+'+fmt(+$('trend').value,2)+' °C/an';
+  seasons=seasonYears().map(Y=>buildSeason(Y,md,P)).filter(Boolean);
+
+  const sel=$('season'),prev=sel.value;
+  sel.innerHTML=seasons.map(s=>`<option value="${s.Y}">${s.label}${s.Y===currentY()&&md==='est'?' (en cours)':''}</option>`).join('');
+  if(seasons.length){
+    const want=seasons.some(s=>String(s.Y)===prev)?prev:String(seasons.some(s=>s.Y===currentY())?currentY():seasons[seasons.length-1].Y);
+    sel.value=want;
+  }
+  const cur=seasons.find(s=>String(s.Y)===sel.value);
+  const out=['cards','mInfo','chart1','chart2','monthT','cropT','allT'];
+  if(!cur){
+    $('cover').textContent=md==='imp'?'Chargez des relevés pour calculer les heures de froid (au moins 30 % de la période couverte).':'';
+    out.forEach(i=>$(i).innerHTML='');
+    $('leg1').innerHTML='';$('mSeasonLbl').textContent='';
+    return;
+  }
+  $('cover').textContent=(md==='est'?'Estimation — ':'Relevés — ')+'campagne '+cur.label+' : du '+fmtDay(cur.start)+' au '+fmtDay(cur.end)+' ('+cur.have+'/'+cur.need+' jours avec données)'+(cur.note?' · '+cur.note:'')+'.';
+  renderCards(cur);renderInfo();renderCharts(cur);renderMonths(cur);renderCrops();renderAll2(cur);
+}
+const fmtDay=d=>d.getUTCDate()+' '+MS[d.getUTCMonth()].toLowerCase()+' '+d.getUTCFullYear();
+const dec=id=>id==='dyn'?1:(id==='utah'||id==='utahp'?0:0);
+const meth=id=>METHODS.find(m=>m.id===id);
+
+function renderCards(cur){
+  $('cards').innerHTML=METHODS.map(m=>`<label class="card"><input type="radio" name="meth" value="${m.id}" ${m.id===selMethod?'checked':''}>
+    <div class="n">${m.name}</div><div class="v">${fmt(cur.res.total[m.id],dec(m.id))} <span class="u">${m.unit}</span></div></label>`).join('');
+  $('cards').querySelectorAll('input').forEach(i=>i.addEventListener('change',()=>{selMethod=i.value;renderAll();}));
+}
+function renderInfo(){
+  const m=meth(selMethod);
+  $('mInfo').innerHTML=`<h3 style="margin-top:0">${m.name} <span class="tag">${m.ref}</span></h3>
+   <p>${m.desc}</p><p><b>+</b> ${m.pros}</p><p><b>−</b> ${m.cons}</p>`;
+}
+
+/* ---------- graphiques SVG ---------- */
+const NS='http://www.w3.org/2000/svg';
+function niceMax(v){if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p;}
+function el(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e;}
+function frame(W,H,ml,mb,ymin,ymax,ticks){
+  const s=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img'});
+  const mt=12,mr=12,ph=H-mt-mb;
+  for(let i=0;i<=ticks;i++){
+    const v=ymin+(ymax-ymin)*i/ticks,y=mt+ph-(v-ymin)/(ymax-ymin)*ph;
+    s.appendChild(el('line',{x1:ml,x2:W-mr,y1:y,y2:y,stroke:'#e4eaf2'}));
+    s.appendChild(el('text',{x:ml-6,y:y+4,'text-anchor':'end','font-size':11,fill:'#5b6b82'},fmt(v,ymax<10?1:0)));
+  }
+  return {s,mt,mr,ph,pw:W-ml-mr};
+}
+function renderCharts(cur){
+  const m=meth(selMethod);
+  $('ch1m').textContent=m.name;$('ch2m').textContent=m.name+' ('+m.unit+')';
+  // cumul
+  const W=520,H=300,ml=46,mb=30;
+  let ymax=niceMax(Math.max(...seasons.map(s=>Math.max(...s.res.days.map(d=>d.c[selMethod])))));
+  let ymin=Math.min(0,...seasons.map(s=>Math.min(...s.res.days.map(d=>d.c[selMethod]))));
+  if(ymin<0)ymin=-niceMax(-ymin);
+  const f=frame(W,H,ml,mb,ymin,ymax,5);
+  const n=Math.max(...seasons.map(s=>s.res.days.length));
+  const X=i=>ml+f.pw*i/Math.max(1,n-1), Y=v=>f.mt+f.ph-(v-ymin)/(ymax-ymin)*f.ph;
+  // repères de mois
+  let lastM=-1;
+  cur.res.days.forEach((d,i)=>{const mo=+d.d.slice(5,7);if(mo!==lastM){lastM=mo;
+    f.s.appendChild(el('line',{x1:X(i),x2:X(i),y1:f.mt,y2:f.mt+f.ph,stroke:'#eef2f7'}));
+    f.s.appendChild(el('text',{x:X(i)+3,y:H-10,'font-size':11,fill:'#5b6b82'},MS[mo-1]));}});
+  const draw=(s,col,w,op)=>{
+    const pts=s.res.days.map((d,i)=>X(i).toFixed(1)+','+Y(d.c[selMethod]).toFixed(1)).join(' ');
+    f.s.appendChild(el('polyline',{points:pts,fill:'none',stroke:col,'stroke-width':w,opacity:op,'stroke-linejoin':'round'}));
+  };
+  seasons.filter(s=>s!==cur).forEach(s=>draw(s,'#9db8d1',1.2,.8));
+  draw(cur,'#0b5ea8',3,1);
+  const last=cur.res.days.length-1;
+  f.s.appendChild(el('circle',{cx:X(last),cy:Y(cur.res.days[last].c[selMethod]),r:4,fill:'#0b5ea8'}));
+  f.s.setAttribute('aria-label','Cumul '+m.name+' campagne '+cur.label+' : '+fmt(cur.res.total[selMethod],dec(selMethod))+' '+m.unit);
+  $('chart1').replaceChildren(f.s);
+  $('leg1').innerHTML=`<span><i style="background:var(--acc);height:4px"></i>${cur.label}</span><span><i style="background:#9db8d1"></i>autres campagnes</span>`;
+
+  // totaux par campagne
+  const W2=520,H2=300,ml2=46,mb2=44;
+  const vals=seasons.map(s=>s.res.total[selMethod]);
+  const ymax2=niceMax(Math.max(...vals,1)), ymin2=Math.min(0,...vals)<0?-niceMax(-Math.min(...vals)):0;
+  const g=frame(W2,H2,ml2,mb2,ymin2,ymax2,5);
+  const bw=g.pw/seasons.length, Y2=v=>g.mt+g.ph-(v-ymin2)/(ymax2-ymin2)*g.ph, zero=Y2(0);
+  seasons.forEach((s,i)=>{
+    const v=s.res.total[selMethod],x=ml2+i*bw+bw*.18,w=bw*.64,y=Y2(v);
+    g.s.appendChild(el('rect',{x,y:Math.min(y,zero),width:w,height:Math.abs(zero-y),rx:3,fill:s===cur?'#0b5ea8':'#9db8d1'}));
+    g.s.appendChild(el('text',{x:x+w/2,y:Math.min(y,zero)-4,'text-anchor':'middle','font-size':bw>40?11:9.5,fill:'#14233a','font-weight':s===cur?700:400},fmt(v,dec(selMethod))));
+    const lb=el('text',{x:x+w/2,y:H2-mb2+16,'text-anchor':'middle','font-size':bw>40?11:9.5,fill:'#5b6b82'});
+    lb.appendChild(el('tspan',{x:x+w/2,dy:0},String(s.Y)));lb.appendChild(el('tspan',{x:x+w/2,dy:12},'/'+String(s.Y+1).slice(2)));
+    g.s.appendChild(lb);
+  });
+  g.s.setAttribute('aria-label','Total '+m.name+' par campagne');
+  $('chart2').replaceChildren(g.s);
+}
+
+/* ---------- tableaux ---------- */
+function renderMonths(cur){
+  $('mSeasonLbl').textContent=cur.label;
+  const keys=Object.keys(cur.res.monthly).sort();
+  const head='<tr><th>Mois</th>'+METHODS.map(m=>`<th>${m.name}<br>(${m.unit})</th>`).join('')+'</tr>';
+  const rows=keys.map(k=>{const mo=+k.slice(5,7);return `<tr><td>${MONTHS[mo-1]} ${k.slice(0,4)}</td>`+METHODS.map(m=>`<td>${fmt(cur.res.monthly[k][m.id],dec(m.id))}</td>`).join('')+'</tr>';}).join('');
+  const tot='<tr class="sel"><td>Total</td>'+METHODS.map(m=>`<td>${fmt(cur.res.total[m.id],dec(m.id))}</td>`).join('')+'</tr>';
+  $('monthT').innerHTML=head+rows+tot;
+}
+function renderCrops(){
+  const head='<tr><th>Espèce <small>(besoin en h ≤ 7,2 °C)</small></th>'+seasons.map(s=>`<th>${s.label}</th>`).join('')+'</tr>';
+  const rows=CROPS.map(c=>'<tr><td class="crop">'+c.n+' <small>'+c.lo+'–'+c.hi+' h</small></td>'+seasons.map(s=>{
+    const v=s.res.total.w72;
+    return v>=c.hi?'<td class="c-ok" title="Besoin couvert">✓</td>':v>=c.lo?'<td class="c-w" title="Variétés peu exigeantes seulement">~</td>':'<td class="c-b" title="Insuffisant">✗</td>';
+  }).join('')+'</tr>').join('');
+  const tot='<tr class="sel"><td>Heures ≤ 7,2 °C</td>'+seasons.map(s=>`<td style="text-align:center">${fmt(s.res.total.w72)}</td>`).join('')+'</tr>';
+  $('cropT').innerHTML=head+tot+rows;
+}
+function renderAll2(cur){
+  const head='<tr><th>Campagne</th>'+METHODS.map(m=>`<th>${m.name}<br>(${m.unit})</th>`).join('')+'</tr>';
+  const rows=seasons.map(s=>`<tr class="${s===cur?'sel':''}"><td>${s.label}</td>`+METHODS.map(m=>`<td>${fmt(s.res.total[m.id],dec(m.id))}</td>`).join('')+'</tr>').join('');
+  $('allT').innerHTML=head+rows;
+}
+
+/* ---------- init ---------- */
+$('sm').innerHTML=$('em').innerHTML=MONTHS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
+$('sm').value='11';$('em').value='2';
+function doParse(){
+  parsed=parseText($('paste').value);
+  $('impInfo').textContent=(parsed.nh||parsed.nd)?`${fmt(parsed.nh)} mesure(s) horaire(s) · ${fmt(parsed.nd)} jour(s) Tmin/Tmax lus.`:'Aucune donnée chargée.';
+}
+['mode-est','mode-imp','sm','sd','em','ed','anom','trend','season'].forEach(id=>{
+  $(id).addEventListener('input',renderAll);$(id).addEventListener('change',renderAll);
+});
+$('paste').addEventListener('input',()=>{doParse();renderAll();});
+$('file').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{$('paste').value=String(r.result);$('mode-imp').checked=true;doParse();renderAll();};
+  r.readAsText(f);
+});
+window.__chill={parseText,hourlyFromDaily,computeSeason,dynStep,utahU,synthDaily,doParse,renderAll,seasons:()=>seasons};
+doParse();renderAll();
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
