@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Heures de froid – Fquih Ben Salah</title>
-<meta name="claude:search" content="Calculateur d'heures de froid (chilling hours) pour la région de Fquih Ben Salah au Maroc. Il compare cinq méthodes (≤7,2 °C, 0–7,2 °C, Utah, Utah positif, modèle Dynamique) sur plusieurs campagnes, avec graphiques, tableau mensuel et besoins en froid des arbres fruitiers. Estimation climatique intégrée ou import de relevés de température horaires ou journaliers.">
+<meta name="claude:search" content="Calculateur d'heures de froid (chilling hours) pour la région de Fquih Ben Salah au Maroc. Il compare trois méthodes (classique ≤7,2 °C, Utah, modèle Dynamique) sur plusieurs campagnes, avec graphiques, tableau mensuel et besoins en froid des arbres fruitiers. Estimation climatique intégrée ou import de relevés de température horaires ou journaliers.">
 <style>
 :root{
   --bg:#f4f7fb; --card:#fff; --ink:#14233a; --mute:#5b6b82; --line:#dbe3ee;
@@ -18,7 +18,8 @@ header .in,main{max-width:1060px;margin:0 auto}
 h1{margin:0 0 4px;font-size:26px;letter-spacing:-.3px}
 header p{margin:0;opacity:.9}
 .pill{display:inline-block;background:rgba(255,255,255,.18);border-radius:99px;padding:2px 10px;font-size:13px;margin-top:10px;margin-right:6px}
-main{padding:18px 16px 60px}
+main{padding:18px 16px 60px;display:flex;flex-direction:column}
+#src{order:9}
 section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
 h2{margin:0 0 12px;font-size:18px}
 h3{margin:14px 0 6px;font-size:15px}
@@ -37,13 +38,14 @@ input[type=range]{width:200px;accent-color:var(--acc)}
 .seg label:has(input:focus-visible){outline:2px solid #000;outline-offset:-2px}
 button{font:inherit;border:0;border-radius:8px;padding:8px 14px;background:var(--acc);color:#fff;cursor:pointer}
 button.ghost{background:var(--acc-soft);color:var(--acc)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .card{border:1.5px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;background:#fff;position:relative}
 .card:has(input:checked){border-color:var(--acc);background:var(--acc-soft)}
 .card:has(input:focus-visible){outline:2px solid #000}
 .card input{position:absolute;opacity:0;pointer-events:none}
 .card .n{font-size:13px;color:var(--mute)}
 .card .v{font-size:28px;font-weight:700;letter-spacing:-.5px;line-height:1.15}
+.card .sm{font-size:12.5px;color:var(--mute);margin-top:6px;line-height:1.35}
 .card .u{font-size:13px;color:var(--mute);font-weight:500}
 .note{font-size:13px;color:var(--mute)}
 .warn{background:var(--warn-bg);border:1px solid #f0d9a5;border-radius:10px;padding:9px 12px;font-size:13.5px;margin:10px 0}
@@ -72,14 +74,14 @@ a{color:var(--acc)}
 <body>
 <header><div class="in">
   <h1>❄️ Heures de froid — Fquih Ben Salah</h1>
-  <p>Cumul du froid hivernal selon 5 méthodes, campagne par campagne, avec les années à venir.</p>
+  <p>Combien de froid pour tes arbres ? 3 méthodes, campagne par campagne, avec les années à venir.</p>
   <span class="pill">32,50 °N · 6,69 °O</span><span class="pill">Plaine du Tadla · ~450 m</span>
 </div></header>
 
 <main>
 
 <section id="src">
-  <h2>1 · Données de température</h2>
+  <h2>Données de température <span class="tag">source des calculs</span></h2>
   <div class="row">
     <div>
       <label>Source</label>
@@ -127,7 +129,7 @@ Formats de date : AAAA-MM-JJ ou JJ/MM/AAAA — séparateurs , ; ou tabulation �
 
 <section id="res">
   <div class="row" style="justify-content:space-between">
-    <h2 style="margin:0">2 · Résultats</h2>
+    <h2 style="margin:0">Résultats — heures de froid</h2>
     <div><label for="season" style="display:inline;margin-right:6px">Campagne</label><select id="season"></select></div>
   </div>
   <p class="note" id="cover" style="margin:6px 0 12px"></p>
@@ -137,7 +139,7 @@ Formats de date : AAAA-MM-JJ ou JJ/MM/AAAA — séparateurs , ; ou tabulation �
 </section>
 
 <section>
-  <h2>3 · Accumulation du froid</h2>
+  <h2>Accumulation du froid</h2>
   <div class="grid2">
     <div>
       <h3 style="margin-top:0">Cumul au fil de la saison <span class="tag" id="ch1m"></span></h3>
@@ -153,25 +155,25 @@ Formats de date : AAAA-MM-JJ ou JJ/MM/AAAA — séparateurs , ; ou tabulation �
 </section>
 
 <section>
-  <h2>4 · Détail par mois — campagne <span id="mSeasonLbl"></span></h2>
+  <h2>Détail par mois — campagne <span id="mSeasonLbl"></span></h2>
   <div class="tw"><table id="monthT"></table></div>
 </section>
 
 <section>
-  <h2>5 · Besoins des arbres fruitiers vs froid disponible</h2>
+  <h2>Besoins des arbres fruitiers vs froid disponible</h2>
   <p class="note">Comparaison avec le nombre d'<b>heures ≤ 7,2 °C</b> de chaque campagne. ✓ = besoin maximal couvert · ~ = seulement les variétés peu exigeantes · ✗ = insuffisant. Les besoins sont des ordres de grandeur de la littérature, à confirmer variété par variété (ONCA, INRA, pépiniériste).</p>
   <div class="tw"><table id="cropT"></table></div>
 </section>
 
 <section>
-  <h2>6 · Toutes les campagnes</h2>
+  <h2>Toutes les campagnes</h2>
   <div class="tw"><table id="allT"></table></div>
 </section>
 
 <section>
   <h2>À savoir</h2>
   <ul class="note" style="padding-left:18px;margin:0">
-    <li>Les 5 méthodes n'ont pas la même unité : on ne les compare pas entre elles, mais d'une campagne à l'autre pour une même méthode.</li>
+    <li>Les 3 méthodes n'ont pas la même unité : on ne les compare pas entre elles, mais d'une campagne à l'autre pour une même méthode.</li>
     <li>Les besoins en froid des variétés sont le plus souvent exprimés en <b>heures ≤ 7,2 °C</b> ; les besoins en <b>portions</b> sont propres au modèle Dynamique.</li>
     <li>Sur données journalières (Tmin/Tmax), les températures horaires sont reconstruites par une courbe sinusoïdale le jour et logarithmique la nuit (Linvill, 1990).</li>
     <li>Le modèle Utah est cumulé sans plancher à zéro : les heures chaudes (&gt; 16 °C) retirent des unités.</li>
@@ -192,26 +194,21 @@ const TMIN_N=[4.3,5.3,7.3,9.3,12.3,15.5,18.3,18.8,16.5,12.8,8.3,5.3];
 const TMAX_N=[17.5,19.0,22.0,24.0,27.5,32.5,37.5,37.5,32.5,27.5,21.5,17.8];
 
 const METHODS=[
- {id:'w72',name:'Heures ≤ 7,2 °C',unit:'h',ref:'Weinberger, 1950',
+ {id:'w72',name:'Classique ≤ 7,2 °C',unit:'h',ref:'Weinberger, 1950',
+  simple:'On compte les heures où il fait 7,2 °C ou moins. Kol sa3a b7al b7al.',
   desc:'Chaque heure où la température est inférieure ou égale à 7,2 °C (45 °F) compte pour 1 heure de froid.',
-  pros:'Très simple, c\'est l\'unité dans laquelle sont exprimés la plupart des besoins variétaux.',
-  cons:'Ignore l\'effet des températures « douces » efficaces (7–12 °C) et l\'annulation du froid par les après-midi chauds.'},
- {id:'b072',name:'Heures de 0 à 7,2 °C',unit:'h',ref:'Bennett, 1949',
-  desc:'Comme la méthode précédente, mais les heures sous 0 °C ne comptent pas (froid jugé inefficace).',
-  pros:'Un peu plus réaliste pour les nuits de gel.',
-  cons:'Même limites que la méthode ≤ 7,2 °C ; à Fquih Ben Salah les heures sous 0 °C sont rares, l\'écart est faible.'},
+  pros:'Très simple ; c\'est l\'unité dans laquelle sont exprimés la plupart des besoins des variétés.',
+  cons:'Ne tient pas compte des températures douces efficaces (7–12 °C) ni de la chaleur de l\'après-midi.'},
  {id:'utah',name:'Utah',unit:'UF',ref:'Richardson et al., 1974',
-  desc:'Chaque heure est pondérée selon sa température : ≤1,4 °C → 0 · 1,5–2,4 → 0,5 · 2,5–9,1 → 1 · 9,2–12,4 → 0,5 · 12,5–15,9 → 0 · 16–18 → −0,5 · >18 °C → −1. Les valeurs négatives annulent du froid déjà cumulé.',
-  pros:'Prend en compte les températures efficaces autour de 6 °C et l\'effet négatif de la chaleur.',
-  cons:'Conçu pour des hivers froids ; tend à sous-estimer le froid en climat doux comme le Tadla.'},
- {id:'utahp',name:'Utah positif',unit:'UF+',ref:'Linvill, 1990',
-  desc:'Même grille que le modèle Utah, mais les valeurs négatives sont ignorées : la chaleur n\'enlève jamais de froid.',
-  pros:'Mieux adapté aux hivers doux où la chaleur de l\'après-midi est fréquente.',
-  cons:'Peut surestimer le froid quand les hivers sont très chauds.'},
+  simple:'Kol sa3a katakhod des points selon la température ; la chaleur kat9ass men l\'froid.',
+  desc:'Chaque heure est pondérée : ≤1,4 °C → 0 · 1,5–2,4 → 0,5 · 2,5–9,1 → 1 · 9,2–12,4 → 0,5 · 12,5–15,9 → 0 · 16–18 → −0,5 · >18 °C → −1. Les valeurs négatives annulent du froid déjà cumulé.',
+  pros:'Prend en compte les températures les plus efficaces (autour de 6 °C) et l\'effet négatif de la chaleur.',
+  cons:'Conçu pour des hivers froids ; peut sous-estimer le froid en climat doux comme le Tadla.'},
  {id:'dyn',name:'Dynamique',unit:'portions',ref:'Fishman et al., 1987 ; Erez',
-  desc:'Modèle en deux étapes : le froid (surtout autour de 6 °C) forme un précurseur, détruit par la chaleur ; une fois un seuil atteint, il se transforme de façon irréversible en « portion de froid ».',
-  pros:'Généralement jugé le plus fiable en climats doux (Maroc, Méditerranée) ; le froid accumulé n\'est pas annulé par une journée chaude.',
-  cons:'Plus complexe ; les besoins en portions sont encore connus pour peu de variétés.'}
+  simple:'Modèle des chercheurs, adapté l\'hivers doux ; le froid stocké ma kaytmsa7ch b nhar skhoun.',
+  desc:'Le froid (surtout autour de 6 °C) forme un précurseur, détruit par la chaleur ; une fois un seuil atteint, il devient définitivement une « portion de froid ».',
+  pros:'Généralement jugé le plus fiable en climats doux (Maroc, Méditerranée).',
+  cons:'Plus complexe ; les besoins en portions sont connus pour peu de variétés.'}
 ];
 const MID=METHODS.map(m=>m.id);
 
@@ -421,7 +418,7 @@ const meth=id=>METHODS.find(m=>m.id===id);
 
 function renderCards(cur){
   $('cards').innerHTML=METHODS.map(m=>`<label class="card"><input type="radio" name="meth" value="${m.id}" ${m.id===selMethod?'checked':''}>
-    <div class="n">${m.name}</div><div class="v">${fmt(cur.res.total[m.id],dec(m.id))} <span class="u">${m.unit}</span></div></label>`).join('');
+    <div class="n">${m.name}</div><div class="v">${fmt(cur.res.total[m.id],dec(m.id))} <span class="u">${m.unit}</span></div><div class="sm">${m.simple}</div></label>`).join('');
   $('cards').querySelectorAll('input').forEach(i=>i.addEventListener('change',()=>{selMethod=i.value;renderAll();}));
 }
 function renderInfo(){
